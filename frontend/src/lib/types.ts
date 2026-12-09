@@ -227,6 +227,7 @@ export interface BenchReport {
   planted_defects_count: number;
   systems: BenchSystemMetrics[];
   missed_cases: BenchMissedCase[];
+  savant_calls?: CallTelemetry[];
 }
 
 export interface RunSseEvent {

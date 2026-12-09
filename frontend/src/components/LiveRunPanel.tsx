@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { getDataMode, getRunEventsUrl, startLiveAudit } from "@/lib/dataClient";
+import { canRunLiveAudit, getRunEventsUrl, startLiveAudit } from "@/lib/dataClient";
 import type { LensId, RunSseEvent } from "@/lib/types";
 
 const ALL_LENSES: LensId[] = [
@@ -14,7 +14,7 @@ const ALL_LENSES: LensId[] = [
 ];
 
 export function LiveRunPanel() {
-  const mode = getDataMode();
+  const liveEnabled = canRunLiveAudit();
   const [repoUrl, setRepoUrl] = useState("https://github.com/vercel/ai");
   const [apiKey, setApiKey] = useState("");
   const [passes, setPasses] = useState(1);
@@ -26,7 +26,7 @@ export function LiveRunPanel() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!activeRunId || mode !== "live") return;
+    if (!activeRunId || !liveEnabled) return;
     const src = new EventSource(getRunEventsUrl(activeRunId));
     src.onmessage = (ev) => {
       try {
@@ -43,7 +43,7 @@ export function LiveRunPanel() {
       src.close();
     };
     return () => src.close();
-  }, [activeRunId, mode]);
+  }, [activeRunId, liveEnabled]);
 
   const cliCommand = `make audit REPO="${repoUrl}"`;
 
@@ -73,7 +73,7 @@ export function LiveRunPanel() {
 
   return (
     <div className="space-y-6">
-      {mode === "static" ? (
+      {!liveEnabled ? (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-5">
           <h2 className="font-mono-code text-sm font-semibold text-amber-300">
             Static Showcase Mode (Vercel CDN)
@@ -155,7 +155,7 @@ export function LiveRunPanel() {
           </label>
           <button
             type="submit"
-            disabled={submitting || mode === "static"}
+            disabled={submitting || !liveEnabled}
             className="font-mono-code ml-auto rounded bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-40"
           >
             {submitting ? "Starting..." : "Run 4M Context Audit"}

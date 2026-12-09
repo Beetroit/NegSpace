@@ -6,12 +6,15 @@ import type {
   SnapshotIndexEntry,
 } from "./types";
 
-export type DataMode = "live" | "static";
+export type DataMode = "live" | "static" | "hybrid";
 
 const RAW_API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
 const EXPLICIT_MODE = (process.env.NEXT_PUBLIC_DATA_MODE ?? "").trim().toLowerCase();
 
 export function getDataMode(): DataMode {
+  if (EXPLICIT_MODE === "hybrid") {
+    return "hybrid";
+  }
   if (EXPLICIT_MODE === "static" || !RAW_API_URL) {
     return "static";
   }
@@ -20,6 +23,11 @@ export function getDataMode(): DataMode {
 
 export function getApiUrl(): string {
   return RAW_API_URL;
+}
+
+export function canRunLiveAudit(): boolean {
+  const mode = getDataMode();
+  return (mode === "live" || mode === "hybrid") && Boolean(RAW_API_URL);
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -40,7 +48,7 @@ export interface RepoOption {
 
 export async function listAvailableRepos(): Promise<RepoOption[]> {
   const mode = getDataMode();
-  if (mode === "static") {
+  if (mode === "static" || mode === "hybrid") {
     const snaps = await fetchJson<SnapshotIndexEntry[]>("/snapshots/index.json");
     return snaps.map((s) => ({
       id: s.snapshot_id,
@@ -87,7 +95,8 @@ export async function loadRunReport(option: RepoOption): Promise<AuditRunReport>
 }
 
 export async function loadBenchReport(): Promise<BenchReport | null> {
-  if (getDataMode() === "static") {
+  const mode = getDataMode();
+  if (mode === "static" || mode === "hybrid") {
     const res = await fetch("/snapshots/bench-latest.json", { cache: "no-store" });
     if (res.status === 404) {
       return null;

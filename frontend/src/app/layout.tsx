@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JetBrains_Mono } from "next/font/google";
+import { ModeBadge } from "@/components/ModeBadge";
 import "./globals.css";
 
 const jetbrainsMono = JetBrains_Mono({
@@ -55,8 +56,11 @@ export default function RootLayout({
                 </Link>
               </nav>
             </div>
-            <div className="font-mono-code text-[11px] text-slate-400">
-              subq-savant-1.4 · subq-snap-1.3 · air-gapped PoC
+            <div className="flex items-center gap-3">
+              <ModeBadge />
+              <span className="font-mono-code hidden text-[11px] text-slate-400 sm:inline">
+                subq-savant-1.4 · subq-snap-1.3 · air-gapped PoC
+              </span>
             </div>
           </div>
         </header>

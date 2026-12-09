@@ -223,4 +223,5 @@ async def run_negspace_bench(
         planted_defects_count=len(corpus.defects),
         systems=[rag_metrics, grep_metrics, ns_metrics],
         missed_cases=[*rag_missed, *grep_missed],
+        savant_calls=ns_calls,
     )

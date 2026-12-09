@@ -560,3 +560,4 @@ class BenchReport(BaseModel):
     planted_defects_count: int
     systems: list[BenchSystemMetrics]
     missed_cases: list[BenchMissedCase]
+    savant_calls: list[CallTelemetry] = Field(default_factory=list)

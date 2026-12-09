@@ -44,8 +44,8 @@ make export-snapshots
 
 - **Vercel Showcase (`negspace.ckellz.dev`):**
   - Connect repo with root directory `frontend/`.
-  - Set `NEXT_PUBLIC_DATA_MODE=static` (or set `NEXT_PUBLIC_DATA_MODE=live` and `NEXT_PUBLIC_API_URL=https://api.negspace.ckellz.dev` to enable `/audit`).
-- **VPS Backend + Air-Gapped Sandbox (`ssh ck`, `api.negspace.ckellz.dev`):**
+  - Set `NEXT_PUBLIC_DATA_MODE=hybrid` and `NEXT_PUBLIC_API_URL=https://api.negspace.ckellz.dev` so `/` and `/bench` serve static `/snapshots/*.json` from Vercel CDN while `/audit` streams live BYOK audits from your VPS.
+- **VPS Backend + Air-Gapped Sandbox (`<your-vps>`, `api.negspace.ckellz.dev`):**
   - Configure `.env` on VPS:
     ```env
     NEGSPACE_PUBLIC_MODE=true

@@ -8,13 +8,20 @@ from pathlib import Path
 import httpx
 import typer
 from rich.console import Console
+from rich.table import Table
 
 from negspace.clients.subq_savant import SubQSavantClient
 from negspace.clients.subq_snap import SubQSnapClient
 from negspace.config import get_settings
 from negspace.db import Database
 from negspace.pipeline import EventBus, export_run_snapshot, new_run_id, run_audit_pipeline
-from negspace.schemas import BaseModel, RunStatus, assert_subq_strict_schema
+from negspace.schemas import (
+    BaseModel,
+    BenchReport,
+    CallTelemetry,
+    RunStatus,
+    assert_subq_strict_schema,
+)
 
 app = typer.Typer(name="negspace", help="NegSpace Whole-System Negative-Space Audit Engine")
 console = Console()
@@ -23,6 +30,55 @@ console = Console()
 class _SmokeResponse(BaseModel):
     ok: bool
     message: str
+
+
+def _print_cache_telemetry_table(calls: list[CallTelemetry], title: str) -> None:
+    if not calls:
+        return
+    table = Table(title=title)
+    table.add_column("Purpose / Lens", style="cyan")
+    table.add_column("Prompt", justify="right")
+    table.add_column("Cached", justify="right")
+    table.add_column("Cache Hit %", justify="right", style="green")
+    table.add_column("Reasoning", justify="right")
+    table.add_column("TTFT (ms)", justify="right")
+    table.add_column("Equiv USD", justify="right", style="yellow")
+    for c in calls:
+        hit = f"{c.cache_hit_ratio * 100:.1f}%" if c.cache_hit_ratio is not None else "—"
+        cost = f"${c.equivalent_cost_usd:.4f}" if c.equivalent_cost_usd is not None else "—"
+        ttft = f"{c.ttft_ms:.0f}" if c.ttft_ms is not None else "—"
+        table.add_row(
+            c.purpose,
+            str(c.prompt_tokens) if c.prompt_tokens is not None else "—",
+            str(c.cached_tokens) if c.cached_tokens is not None else "—",
+            hit,
+            str(c.reasoning_tokens) if c.reasoning_tokens is not None else "—",
+            ttft,
+            cost,
+        )
+    console.print(table)
+
+
+def _print_bench_table(report: BenchReport) -> None:
+    table = Table(title=f"NegSpaceBench ({report.mode} · {report.corpus_tokens:,} tokens)")
+    table.add_column("System", style="cyan")
+    table.add_column("Recall %", justify="right")
+    table.add_column("Precision %", justify="right")
+    table.add_column("F1", justify="right")
+    table.add_column("Cost ($)", justify="right", style="yellow")
+    table.add_column("Cache Hit %", justify="right", style="green")
+    table.add_column("Latency (s)", justify="right")
+    for s in report.systems:
+        table.add_row(
+            s.system_name,
+            f"{s.recall_pct:.1f}%",
+            f"{s.precision_pct:.1f}%",
+            f"{s.f1_score:.1f}",
+            f"${s.total_cost_usd:.4f}" if s.total_cost_usd is not None else "—",
+            f"{s.cache_hit_pct:.1f}%" if s.cache_hit_pct is not None else "—",
+            f"{s.latency_s:.1f}s",
+        )
+    console.print(table)
 
 
 @app.command()
@@ -124,6 +180,10 @@ def audit(
                 run_poc=poc,
                 include_multimodal=multimodal,
             )
+            _print_cache_telemetry_table(
+                report.telemetry.calls,
+                f"Savant Telemetry ({report.repo_label})",
+            )
             console.print(
                 f"[green]Audit {report.run_id} completed:[/green] "
                 f"tokens={report.telemetry.tokens_packed}, "
@@ -154,10 +214,11 @@ def bench(
         try:
             report = await run_negspace_bench(settings=settings, mode=mode)
             await db.save_bench_report(report)
-            console.print(
-                f"[green]NegSpaceBench ({report.mode}) complete:[/green] "
-                f"{len(report.systems)} systems evaluated on {report.corpus_tokens} tokens."
+            _print_cache_telemetry_table(
+                report.savant_calls,
+                f"Savant 4M Cache Telemetry ({report.mode})",
             )
+            _print_bench_table(report)
             if export_snapshot:
                 settings.negspace_snapshots_dir.mkdir(parents=True, exist_ok=True)
                 out = settings.negspace_snapshots_dir / "bench-latest.json"
