@@ -1,0 +1,83 @@
+networks:
+  app_net:
+    driver: bridge
+  sandbox_internal:
+    driver: bridge
+    internal: true
+
+services:
+  sandbox:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: negspace-sandbox
+    command: ["python", "-m", "negspace.sandbox_server"]
+    user: "10001:10001"
+    networks:
+      - sandbox_internal
+    environment:
+      - NEGSPACE_DATA_DIR=/app/data
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=512m,exec
+    volumes:
+      - ./data/repos:/app/data/repos:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8090/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: negspace-backend
+    ports:
+      - "8000:8000"
+    networks:
+      - app_net
+      - sandbox_internal
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - NEGSPACE_DATA_DIR=/app/data
+      - NEGSPACE_SNAPSHOTS_DIR=/app/snapshots
+      - NEGSPACE_DB_URL=sqlite+aiosqlite:////app/data/negspace.db
+      - NEGSPACE_SANDBOX_URL=http://sandbox:8090
+    volumes:
+      - ./data:/app/data
+      - ./frontend/public/snapshots:/app/snapshots
+    depends_on:
+      sandbox:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_DATA_MODE: ${NEXT_PUBLIC_DATA_MODE:-live}
+    container_name: negspace-frontend
+    ports:
+      - "3000:3000"
+    networks:
+      - app_net
+    volumes:
+      - ./frontend/public/snapshots:/app/public/snapshots:ro
+    depends_on:
+      backend:
+        condition: service_healthy
