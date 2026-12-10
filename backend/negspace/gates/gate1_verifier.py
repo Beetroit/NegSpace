@@ -98,12 +98,14 @@ def verify_single_citation(
     """Verify one citation against manifest and real file contents on disk."""
     rel_path = citation.file_path.strip()
     cleaned_quote = strip_line_prefixes(citation.exact_quote)
+    safe_start = max(1, citation.line_start)
+    safe_end = max(safe_start, citation.line_end)
 
     if rel_path not in manifest_paths:
         return VerifiedCitation(
             file_path=rel_path,
-            line_start=citation.line_start,
-            line_end=citation.line_end,
+            line_start=safe_start,
+            line_end=safe_end,
             exact_quote=cleaned_quote,
             role=citation.role,
             match_type=CitationMatchType.UNGROUNDED,
@@ -116,8 +118,8 @@ def verify_single_citation(
         if not target.is_relative_to(repo_root.resolve()) or not target.is_file():
             return VerifiedCitation(
                 file_path=rel_path,
-                line_start=citation.line_start,
-                line_end=citation.line_end,
+                line_start=safe_start,
+                line_end=safe_end,
                 exact_quote=cleaned_quote,
                 role=citation.role,
                 match_type=CitationMatchType.UNGROUNDED,
@@ -125,9 +127,7 @@ def verify_single_citation(
         lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
 
     # Priority 1: Exact substring within [line_start - 5, line_end + 5]
-    span = _find_line_span_in_window(
-        lines, cleaned_quote, citation.line_start - 5, citation.line_end + 5
-    )
+    span = _find_line_span_in_window(lines, cleaned_quote, safe_start - 5, safe_end + 5)
     if span is not None:
         return VerifiedCitation(
             file_path=rel_path,
@@ -140,9 +140,7 @@ def verify_single_citation(
         )
 
     # Priority 2: Exact substring within [line_start - 30, line_end + 30]
-    span = _find_line_span_in_window(
-        lines, cleaned_quote, citation.line_start - 30, citation.line_end + 30
-    )
+    span = _find_line_span_in_window(lines, cleaned_quote, safe_start - 30, safe_end + 30)
     if span is not None:
         return VerifiedCitation(
             file_path=rel_path,
@@ -169,8 +167,8 @@ def verify_single_citation(
 
     return VerifiedCitation(
         file_path=rel_path,
-        line_start=citation.line_start,
-        line_end=citation.line_end,
+        line_start=safe_start,
+        line_end=safe_end,
         exact_quote=cleaned_quote,
         role=citation.role,
         match_type=CitationMatchType.UNGROUNDED,

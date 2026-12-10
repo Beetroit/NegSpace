@@ -213,12 +213,12 @@ def bench(
         await db.init_schema()
         try:
             report = await run_negspace_bench(settings=settings, mode=mode)
-            await db.save_bench_report(report)
             _print_cache_telemetry_table(
                 report.savant_calls,
                 f"Savant 4M Cache Telemetry ({report.mode})",
             )
             _print_bench_table(report)
+            await db.save_bench_report(report)
             if export_snapshot:
                 settings.negspace_snapshots_dir.mkdir(parents=True, exist_ok=True)
                 out = settings.negspace_snapshots_dir / "bench-latest.json"

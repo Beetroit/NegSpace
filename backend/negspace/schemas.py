@@ -174,7 +174,7 @@ def savant_lens_json_schema() -> dict[str, object]:
                     DefectClass.ASYMMETRIC_FAILURE_SWALLOWING.value,
                 ],
             },
-            "severity_hint": {"type": "integer"},
+            "severity_hint": {"type": "integer", "enum": [1, 2, 3, 4, 5]},
             "summary": {"type": "string"},
             "why_retrieval_misses_it": {"type": "string"},
             "violation_citation": citation_schema,
@@ -253,8 +253,8 @@ class SavantCitation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     file_path: str
-    line_start: int = Field(ge=1)
-    line_end: int = Field(ge=1)
+    line_start: int = Field(ge=0)
+    line_end: int = Field(ge=0)
     exact_quote: str
     role: str
 
@@ -375,8 +375,8 @@ class VerifiedCitation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     file_path: str
-    line_start: int = Field(ge=1)
-    line_end: int = Field(ge=1)
+    line_start: int = Field(ge=0)
+    line_end: int = Field(ge=0)
     exact_quote: str
     role: str
     match_type: CitationMatchType

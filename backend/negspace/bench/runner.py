@@ -144,6 +144,7 @@ async def run_negspace_bench(
         SubQSnapClient(settings) as snap,
     ):
         # 1. RAG-64K
+        print("[NegSpaceBench] [1/3] Running RAG-64K (BM25 + fastembed ONNX)...", flush=True)
         rag_out: BaselineRunOutput = await run_rag_baseline(
             savant, repo_root=corpus.root_path, settings=settings, lenses=lenses
         )
@@ -160,6 +161,7 @@ async def run_negspace_bench(
         )
 
         # 2. GREP-AGENT-128K
+        print("[NegSpaceBench] [2/3] Running GREP-AGENT-128K (15-turn tool agent)...", flush=True)
         grep_out: BaselineRunOutput = await run_grep_baseline(
             savant, repo_root=corpus.root_path, lenses=lenses
         )
@@ -176,6 +178,9 @@ async def run_negspace_bench(
         )
 
         # 3. NegSpace (Savant 4M + Gate 1 + Gate 2 Snap 1.3)
+        print(
+            "[NegSpaceBench] [3/3] Running NegSpace (Savant 4M + Gate 1 + Snap 1.3)...", flush=True
+        )
         ns_started = time.perf_counter()
         packed = await asyncio.to_thread(
             pack_repository,

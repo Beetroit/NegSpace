@@ -97,9 +97,16 @@ class HybridRagIndex:
         self.chunks = chunks
         tokenized = [TOKEN_SPLIT_RE.findall(c.text.lower()) for c in chunks]
         self._bm25 = BM25Okapi(tokenized) if tokenized else None
-        self._embedder = TextEmbedding(model_name=embed_model_name)
+        self._embedder = TextEmbedding(model_name=embed_model_name, threads=4)
         if chunks:
-            vecs = list(self._embedder.embed([c.text for c in chunks]))
+            vecs: list[np.ndarray] = []
+            batch_sz = 64
+            for i in range(0, len(chunks), batch_sz):
+                batch_texts = [c.text for c in chunks[i : i + batch_sz]]
+                vecs.extend(self._embedder.embed(batch_texts, batch_size=batch_sz))
+                done = min(i + batch_sz, len(chunks))
+                if done == len(chunks) or done % 256 == 0:
+                    print(f"[RAG-64K] Embedded {done}/{len(chunks)} chunks...", flush=True)
             mat = np.asarray(vecs, dtype=np.float32)
             norms = np.linalg.norm(mat, axis=1, keepdims=True)
             norms = np.where(norms == 0.0, 1.0, norms)
@@ -176,6 +183,7 @@ async def run_rag_baseline(
 
     for lens_id in lenses:
         spec = LENS_SPECS[lens_id]
+        print(f"[RAG-64K] Querying & auditing {lens_id.value}...", flush=True)
         q_res = await savant.complete_structured(
             messages=[
                 {
@@ -189,7 +197,7 @@ async def run_rag_baseline(
             response_model=_QueryPlan,
             purpose=f"rag_queries:{lens_id.value}",
             reasoning_effort="low",
-            max_tokens=2048,
+            max_tokens=8192,
         )
         calls.append(q_res.telemetry)
         queries = q_res.parsed.queries[:8] or [spec.name]

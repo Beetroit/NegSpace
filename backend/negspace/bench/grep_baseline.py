@@ -120,6 +120,7 @@ async def run_grep_baseline(
 
     for lens_id in lenses:
         spec = LENS_SPECS[lens_id]
+        print(f"[GREP-AGENT-128K] Exploring {lens_id.value}...", flush=True)
         visited: set[str] = set()
         transcript: list[str] = [f"Repository root ready. Objective:\n{spec.directive}"]
         hit_budget = False
@@ -148,7 +149,7 @@ async def run_grep_baseline(
                 purpose=f"grep_turn:{lens_id.value}:{turn}",
                 estimated_input_tokens=count_tokens_strict(joined),
                 reasoning_effort="low",
-                max_tokens=2048,
+                max_tokens=8192,
             )
             calls.append(step_res.telemetry)
             act = step_res.parsed
