@@ -18,8 +18,11 @@ SYSTEM_PROMPT = (
     "2. Every `exact_quote` MUST be copied VERBATIM from the file contents (omit the "
     "leading `L0001: ` prefix).\n"
     "3. `line_start` and `line_end` MUST match the exact 1-based line numbers.\n"
-    "4. Never report stylistic nits or speculative issues without concrete code/spec quotes.\n"
-    "5. Output ONLY valid JSON matching the strict schema."
+    "4. For EVERY finding across ALL 5 lenses, populate `convention_citations` with verbatim "
+    "quotes from the sibling, spec, boundary, or protective files establishing the rule "
+    "(>=3 for `unwritten_conventions`, >=1 for all other lenses).\n"
+    "5. Never report stylistic nits or speculative issues without concrete code/spec quotes.\n"
+    "6. Output ONLY valid JSON matching the strict schema."
 )
 
 
@@ -56,8 +59,8 @@ LENS_SPECS: dict[LensId, LensSpec] = {
             "Find material behavioral contradictions: wrong defaults, undocumented breaking "
             "behaviors, documented guards/flags/timeouts ignored or inverted in code, or stale "
             "error semantics.\n"
-            "Cite the authoritative spec/doc excerpts (`role='spec'`) and the contradicting "
-            "runtime code (`role='violation'`)."
+            "Cite the authoritative spec/doc excerpts in `convention_citations` (`role='spec'`) "
+            "and the contradicting runtime code in `violation_citation` (`role='violation'`)."
         ),
     ),
     LensId.CROSS_BOUNDARY_CONTRACTS: LensSpec(
@@ -69,8 +72,8 @@ LENS_SPECS: dict[LensId, LensSpec] = {
             "API <-> Schema/Validation <-> DB/Storage <-> Worker/CLI <-> Config/Docker).\n"
             "Find silent mismatches in field names, enum values, HTTP status codes, nullability, "
             "serialization formats, or environment variable names.\n"
-            "Cite both sides of the boundary (`role='convention'` for producer/contract and "
-            "`role='violation'` for the mismatched consumer/implementation)."
+            "Cite the producer/contract side in `convention_citations` (`role='convention'`) "
+            "and the mismatched consumer in `violation_citation` (`role='violation'`)."
         ),
     ),
     LensId.TRUST_AUTH_GAPS: LensSpec(
@@ -82,6 +85,8 @@ LENS_SPECS: dict[LensId, LensSpec] = {
             "rate limiting, and SSRF/command-injection boundaries across the whole repo.\n"
             "Focus on asymmetric gaps where sibling endpoints/handlers validate properly and one "
             "bypasses or weakens the check.\n"
+            "Cite properly validated sibling handlers in `convention_citations` "
+            "(`role='convention'`) and the unprotected handler in `violation_citation`.\n"
             "Set `responsible_disclosure_required=true` for exploitable security vulnerabilities."
         ),
     ),
@@ -93,8 +98,8 @@ LENS_SPECS: dict[LensId, LensSpec] = {
             "Find distributed error-handling asymmetries: silently swallowed promises/exceptions, "
             "missing cleanup/locks/timeouts, non-idempotent retries, or partial-write failure "
             "paths that sibling code explicitly protects against.\n"
-            "Cite sibling protective handlers (`role='convention'`) and the unprotected path "
-            "(`role='violation'`)."
+            "Cite sibling protective handlers in `convention_citations` (`role='convention'`) "
+            "and the unprotected path in `violation_citation` (`role='violation'`)."
         ),
     ),
 }

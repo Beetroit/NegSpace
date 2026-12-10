@@ -221,9 +221,10 @@ def verify_findings_gate1(
             )
         elif item.lens_id == LensId.SPEC_VS_CODE_DRIFT and len(grounded_conventions) < 1:
             rejection_reason = "spec_vs_code_drift requires >=1 grounded spec/convention citation"
-        elif len(grounded_conventions) < 1:
+        elif verified_conventions and len(grounded_conventions) < 1:
             rejection_reason = (
-                f"{item.lens_id.value} requires >=1 grounded convention/boundary citation"
+                f"{item.lens_id.value} had {len(verified_conventions)} convention/boundary "
+                "citation(s) and all were ungrounded"
             )
 
         status = Gate1Status.VERIFIED if rejection_reason is None else Gate1Status.REJECTED
