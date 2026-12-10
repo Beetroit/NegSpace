@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -123,3 +124,24 @@ async def test_snap_parses_7_questions_cleanly(test_settings: Settings) -> None:
     assert scores.is_real_defect == pytest.approx(0.92)
     assert scores.defect_class == DefectClass.UNWRITTEN_CONVENTION_VIOLATION
     assert scores.severity_score == 4
+
+
+@pytest.mark.asyncio
+async def test_savant_upload_file_uses_multipart_not_json(
+    tmp_path: Path, test_settings: Settings
+) -> None:
+    pdf = tmp_path / "arch.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path == "/v1/files":
+            ct = request.headers.get("content-type", "")
+            assert ct.startswith("multipart/form-data"), f"Unexpected content-type: {ct}"
+            return httpx.Response(200, json={"id": "file_123", "status": "uploaded"})
+        if request.method == "GET" and request.url.path == "/v1/files/file_123":
+            return httpx.Response(200, json={"id": "file_123", "status": "processed"})
+        return httpx.Response(404)
+
+    async with SubQSavantClient(test_settings, transport=httpx.MockTransport(handler)) as client:
+        fid = await client.upload_file(pdf)
+    assert fid == "file_123"

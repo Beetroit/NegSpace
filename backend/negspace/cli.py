@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from pathlib import Path
+from typing import Literal
 
 import httpx
 import typer
@@ -25,6 +27,7 @@ from negspace.schemas import (
 
 app = typer.Typer(name="negspace", help="NegSpace Whole-System Negative-Space Audit Engine")
 console = Console()
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
 class _SmokeResponse(BaseModel):
@@ -151,6 +154,9 @@ def audit(
     max_tokens: int = typer.Option(3_650_000, "--max-tokens", min=10_000, max=3_850_000),
     poc: bool = typer.Option(True, "--poc/--no-poc"),
     multimodal: bool = typer.Option(True, "--multimodal/--no-multimodal"),
+    effort: Literal["low", "medium", "high"] | None = typer.Option(
+        None, "--effort", help="Override Savant reasoning_effort (low|medium|high)"
+    ),
     export_snapshot: bool = typer.Option(False, "--export-snapshot"),
 ) -> None:
     """Run a full 4M-context negative-space audit on a repository."""
@@ -177,6 +183,7 @@ def audit(
                 local_path=None if is_url else target,
                 passes_per_lens=passes,
                 max_tokens=max_tokens,
+                reasoning_effort=effort,
                 run_poc=poc,
                 include_multimodal=multimodal,
             )

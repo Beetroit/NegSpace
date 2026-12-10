@@ -9,6 +9,7 @@ import re
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 from ulid import ULID
 
@@ -196,6 +197,7 @@ async def run_audit_pipeline(
     lenses: list[LensId] | None = None,
     passes_per_lens: int = 1,
     max_tokens: int | None = None,
+    reasoning_effort: Literal["low", "medium", "high"] | None = None,
     run_poc: bool = True,
     max_poc: int = 10,
     include_multimodal: bool = True,
@@ -259,6 +261,14 @@ async def run_audit_pipeline(
             async def _on_lens_call(
                 lens_id: LensId, pass_idx: int, tel: CallTelemetry, count: int
             ) -> None:
+                hit_pct = (
+                    f"{tel.cache_hit_ratio * 100:.1f}%" if tel.cache_hit_ratio is not None else "—"
+                )
+                print(
+                    f"[NegSpace] {lens_id.value} (pass {pass_idx}) -> {count} candidates | "
+                    f"cache={hit_pct} | cost=${tel.equivalent_cost_usd or 0:.4f}",
+                    flush=True,
+                )
                 await _emit(
                     "lens",
                     {
@@ -276,6 +286,7 @@ async def run_audit_pipeline(
                 estimated_bundle_tokens=packed.manifest.total_tokens,
                 lenses=selected_lenses,
                 passes_per_lens=passes_per_lens,
+                reasoning_effort=reasoning_effort,
                 multimodal_assets=packed.manifest.multimodal_assets,
                 on_call_complete=_on_lens_call,
             )

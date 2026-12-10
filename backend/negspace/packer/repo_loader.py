@@ -147,8 +147,8 @@ async def load_repository(
         "clone",
         "-c",
         "protocol.file.allow=never",
-        "--depth=200",
-        "--no-single-branch",
+        "--depth=150",
+        "--single-branch",
     ]
     if ref:
         if ref.startswith("-"):

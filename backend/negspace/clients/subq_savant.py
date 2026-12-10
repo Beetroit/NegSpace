@@ -97,7 +97,6 @@ class SubQSavantClient:
             transport=transport,
             headers={
                 "Authorization": f"Bearer {self._api_key}",
-                "Content-Type": "application/json",
             },
         )
 
@@ -280,6 +279,8 @@ class SubQSavantClient:
                 )
 
             async for raw_line in resp.aiter_lines():
+                if (time.perf_counter() - started) > 600.0:
+                    raise httpx.ReadTimeout("Savant stream exceeded 600s wall-clock cap")
                 line = raw_line.strip()
                 if not line or not line.startswith("data:"):
                     continue
@@ -310,12 +311,14 @@ class SubQSavantClient:
                 if isinstance(delta_content, str) and delta_content:
                     if ttft_ms is None:
                         ttft_ms = round((time.perf_counter() - started) * 1000.0, 2)
+                        logger.info("Savant TTFT (purpose=%s): %.0fms", purpose, ttft_ms)
                     content_parts.append(delta_content)
 
                 delta_reasoning = delta.get("reasoning") or delta.get("reasoning_content")
                 if isinstance(delta_reasoning, str) and delta_reasoning:
                     if ttft_ms is None:
                         ttft_ms = round((time.perf_counter() - started) * 1000.0, 2)
+                        logger.info("Savant TTFT (purpose=%s): %.0fms", purpose, ttft_ms)
                     reasoning_parts.append(delta_reasoning)
 
         total_ms = round((time.perf_counter() - started) * 1000.0, 2)
@@ -387,7 +390,7 @@ class SubQSavantClient:
         self,
         file_path: Path,
         *,
-        purpose: str = "user_data",
+        purpose: str = "assistants",
         poll_timeout_s: float = 60.0,
     ) -> str:
         """Upload a PDF/image to SubQ Files API and wait until `processed`."""

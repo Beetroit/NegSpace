@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Literal
 
 from negspace.clients.subq_savant import SubQSavantClient
 from negspace.lenses.registry import build_lens_messages
@@ -85,6 +86,7 @@ async def run_lens_sweeps(
     estimated_bundle_tokens: int,
     lenses: list[LensId],
     passes_per_lens: int = 1,
+    reasoning_effort: Literal["low", "medium", "high"] | None = None,
     multimodal_assets: list[MultimodalAssetEntry] | None = None,
     on_call_complete: Callable[[LensId, int, CallTelemetry, int], Awaitable[None]] | None = None,
 ) -> tuple[list[MergedCandidate], list[CallTelemetry]]:
@@ -92,6 +94,11 @@ async def run_lens_sweeps(
     schema = savant_lens_json_schema()
     raw_candidates: list[tuple[LensId, SavantCandidateFinding]] = []
     telemetries: list[CallTelemetry] = []
+    effort: Literal["low", "medium", "high"] = (
+        reasoning_effort
+        if reasoning_effort is not None
+        else ("medium" if estimated_bundle_tokens >= 1_500_000 else "high")
+    )
 
     for lens_id in lenses:
         passes = passes_per_lens if lens_id in FLAGSHIP_MULTI_PASS_LENSES else 1
@@ -108,7 +115,7 @@ async def run_lens_sweeps(
                 response_model=SavantLensResponse,
                 purpose=f"lens:{lens_id.value}:pass_{pass_idx}",
                 estimated_input_tokens=estimated_bundle_tokens,
-                reasoning_effort="high",
+                reasoning_effort=effort,
             )
             telemetries.append(result.telemetry)
             for finding in result.parsed.findings:
