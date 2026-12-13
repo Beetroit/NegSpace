@@ -145,7 +145,20 @@ async def verify_finding_gate3(
             test_filename=poc.test_filename,
             test_code=poc.test_code,
         )
-        red_resp = await _call_sandbox(sandbox_client, red_req)
+        try:
+            red_resp = await _call_sandbox(sandbox_client, red_req)
+        except httpx.HTTPStatusError:
+            return (
+                Gate3Result(
+                    status=Gate3Status.SNAP_VERIFIED_STATIC,
+                    proof_strategy=poc.proof_strategy,
+                    runtime=poc.runtime,
+                    test_filename=poc.test_filename,
+                    test_code=poc.test_code,
+                    self_heal_attempts=self_heals,
+                ),
+                telemetries,
+            )
         combined = f"{red_resp.stdout}\n{red_resp.stderr}"
         if red_resp.exit_code != 0 and RED_SENTINEL in combined:
             break

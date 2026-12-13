@@ -9,6 +9,7 @@ import signal
 import subprocess
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 import uvicorn
@@ -20,7 +21,33 @@ from negspace.schemas import ProofRuntime
 
 MAX_OUTPUT_BYTES = 64 * 1024
 DEFAULT_TIMEOUT_S = 30.0
-COPY_IGNORE = shutil.ignore_patterns(".git", "node_modules", ".venv", "__pycache__")
+IGNORED_DIR_NAMES = frozenset({".git", "node_modules", ".venv", "__pycache__"})
+
+
+def _build_safe_copy_ignore(source_root: Path) -> Callable[[str, list[str]], set[str]]:
+    """Ignore build/VCS artifacts plus dangling or escaping symlinks during copytree."""
+    resolved_root = source_root.resolve()
+
+    def _ignore(directory: str, entries: list[str]) -> set[str]:
+        ignored: set[str] = set()
+        dir_path = Path(directory)
+        for name in entries:
+            if name in IGNORED_DIR_NAMES:
+                ignored.add(name)
+                continue
+            candidate = dir_path / name
+            if candidate.is_symlink():
+                try:
+                    resolved = candidate.resolve(strict=True)
+                except OSError:
+                    ignored.add(name)
+                    continue
+                if not resolved.is_relative_to(resolved_root):
+                    ignored.add(name)
+        return ignored
+
+    return _ignore
+
 
 app = FastAPI(title="NegSpace Air-Gapped Sandbox", version="0.1.0")
 
@@ -112,7 +139,13 @@ def execute_poc(req: SandboxExecuteRequest) -> SandboxExecuteResponse:
     started = time.perf_counter()
 
     try:
-        shutil.copytree(source_dir, work_dir, ignore=COPY_IGNORE, symlinks=False)
+        shutil.copytree(
+            source_dir,
+            work_dir,
+            ignore=_build_safe_copy_ignore(source_dir),
+            symlinks=False,
+            ignore_dangling_symlinks=True,
+        )
         patch_applied = False
 
         if req.patch_target_file and req.patch_search:

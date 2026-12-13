@@ -93,3 +93,33 @@ def test_sandbox_enforces_timeout_and_blocks_traversal(tmp_path: Path) -> None:
     assert timed.status_code == 200
     assert timed.json()["timed_out"] is True
     assert timed.json()["exit_code"] == 124
+
+
+def test_sandbox_ignores_dangling_and_escaping_symlinks(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    outside = tmp_path / "secret.txt"
+    outside.write_text("TOP_SECRET", encoding="utf-8")
+
+    (repo / "dangling.md").symlink_to(repo / "does_not_exist.md")
+    (repo / "escape.txt").symlink_to(outside)
+
+    client = TestClient(app)
+    res = client.post(
+        "/execute",
+        json={
+            "repo_abs_dir": str(repo),
+            "runtime": "python",
+            "test_filename": "check_links.py",
+            "test_code": (
+                "from pathlib import Path\n"
+                "assert not Path('dangling.md').exists()\n"
+                "assert not Path('escape.txt').exists()\n"
+                "print('LINKS_SAFE')\n"
+            ),
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["exit_code"] == 0
+    assert "LINKS_SAFE" in data["stdout"]
