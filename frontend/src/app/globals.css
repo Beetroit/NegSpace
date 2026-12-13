@@ -1,21 +1,174 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --bg-canvas: #f7f7f5;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efefec;
+  --bg-hover: #e6e7e2;
+  --border-hairline: #e2e3df;
+  --border-strong: #c4c6bf;
+  --ink-primary: #111317;
+  --ink-secondary: #4e5562;
+  --ink-tertiary: #666e7b;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-tint: rgba(29, 78, 216, 0.08);
+  --accent-ink: #1e40af;
+  --code-bg: #f4f4f1;
+  --grid-dot: rgba(17, 19, 23, 0.12);
+  --chart-grid: rgba(17, 19, 23, 0.07);
+  --chart-axis: #666e7b;
+  --chart-recall: #1d4ed8;
+  --chart-precision: #0f766e;
+  --chart-f1: #111317;
+  --chart-muted: #cbd5e1;
+  --scrollbar-thumb: rgba(17, 19, 23, 0.18);
+  --scrollbar-hover: rgba(17, 19, 23, 0.34);
 }
 
+html.dark {
+  color-scheme: dark;
+  --bg-canvas: #0d0e11;
+  --bg-surface: #14161b;
+  --bg-subtle: #1a1d24;
+  --bg-hover: #222630;
+  --border-hairline: #252933;
+  --border-strong: #394050;
+  --ink-primary: #f2f3f5;
+  --ink-secondary: #a1a8b5;
+  --ink-tertiary: #858d9c;
+  --accent: #5b8def;
+  --accent-hover: #7aa5f8;
+  --accent-tint: rgba(91, 141, 239, 0.13);
+  --accent-ink: #93b8ff;
+  --code-bg: #0f1116;
+  --grid-dot: rgba(242, 243, 245, 0.11);
+  --chart-grid: rgba(242, 243, 245, 0.07);
+  --chart-axis: #858d9c;
+  --chart-recall: #5b8def;
+  --chart-precision: #2dd4bf;
+  --chart-f1: #e5e7eb;
+  --chart-muted: #2d3340;
+  --scrollbar-thumb: rgba(242, 243, 245, 0.16);
+  --scrollbar-hover: rgba(242, 243, 245, 0.32);
+}
+
+html,
 body {
-  background-color: #090b10;
-  color: #e2e8f0;
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  caret-color: var(--accent);
+  overflow-x: hidden;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+::selection {
+  background: var(--accent-tint);
+  color: var(--ink-primary);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .font-mono-code {
-  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Theme-matched scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-hover);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-panel-enter {
+  animation: panel-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ReactFlow precision chrome */
+.react-flow__controls {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
 }
 
 .react-flow__controls button {
-  background-color: #111827 !important;
-  border-color: #1e293b !important;
-  color: #cbd5e1 !important;
+  background-color: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-hairline) !important;
+  border-right: none !important;
+  color: var(--ink-secondary) !important;
+  fill: var(--ink-secondary) !important;
+  width: 28px !important;
+  height: 28px !important;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.react-flow__controls button:hover {
+  background-color: var(--bg-subtle) !important;
+  color: var(--ink-primary) !important;
+  fill: var(--ink-primary) !important;
+}
+
+.react-flow__minimap {
+  background-color: var(--bg-surface) !important;
+  border: 1px solid var(--border-hairline) !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+}
+
+.react-flow__attribution {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-panel-enter {
+    animation: none !important;
+  }
+  html,
+  body {
+    transition: none !important;
+  }
 }

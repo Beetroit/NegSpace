@@ -1,167 +1,394 @@
 "use client";
 
+import { useState } from "react";
+import {
+  AlertTriangle,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  EyeOff,
+  FileCode2,
+  ShieldCheck,
+  Terminal,
+  X,
+} from "lucide-react";
+
+import { GATE2_LABEL, GATE3_META, LENS_META, severityTone } from "@/lib/format";
 import type { FindingRecord } from "@/lib/types";
 
 interface ForensicDrawerProps {
   finding: FindingRecord | null;
+  onCloseMobile?: () => void;
 }
 
-function ProbBar({ label, value, invert }: { label: string; value: number; invert?: boolean }) {
-  const pct = Math.round(value * 100);
-  const color = invert
-    ? pct > 35
-      ? "bg-rose-500"
-      : "bg-emerald-500"
-    : pct >= 72
-      ? "bg-cyan-400"
-      : "bg-amber-400";
+type InspectorTab = "summary" | "evidence" | "proof";
+type TerminalTab = "red" | "patch" | "green";
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
 
   return (
-    <div className="space-y-1">
-      <div className="font-mono-code flex justify-between text-[11px] text-slate-300">
-        <span>{label}</span>
-        <span>{pct}%</span>
+    <button
+      type="button"
+      onClick={() => {
+        void navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1400);
+      }}
+      aria-label="Copy snippet"
+      className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+    >
+      {copied ? (
+        <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+      ) : (
+        <Copy className="h-3 w-3" />
+      )}
+      <span>{copied ? "Copied" : "Copy"}</span>
+    </button>
+  );
+}
+
+function ConfidenceBar({
+  label,
+  value,
+  invert,
+}: {
+  label: string;
+  value: number;
+  invert?: boolean;
+}) {
+  const pct = Math.round(value * 100);
+  const barColor = invert
+    ? pct > 35
+      ? "bg-red-600 dark:bg-red-400"
+      : "bg-emerald-600 dark:bg-emerald-400"
+    : pct >= 72
+      ? "bg-[var(--accent)]"
+      : "bg-amber-600 dark:bg-amber-400";
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-[var(--ink-secondary)]">{label}</span>
+        <span className="tabular-nums font-medium text-[var(--ink-primary)]">{pct}%</span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-        <div className={`h-full ${color}`} style={{ width: `${pct}%` }} />
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+        <div
+          className={`h-full rounded-full transition-[width] duration-300 ease-out ${barColor}`}
+          style={{ width: `${pct}%` }}
+        />
       </div>
     </div>
   );
 }
 
-export function ForensicDrawer({ finding }: ForensicDrawerProps) {
+export function ForensicDrawer({ finding, onCloseMobile }: ForensicDrawerProps) {
+  const [activeTab, setActiveTab] = useState<InspectorTab>("summary");
+  const [termTab, setTermTab] = useState<TerminalTab>("red");
+  const [whyOpen, setWhyOpen] = useState(false);
+
   if (!finding) {
     return (
-      <div className="rounded-lg border border-slate-800 bg-[#0D1119] p-6 text-center text-xs text-slate-400">
-        Select any node in the Evidence Graph to inspect the Unwritten Law, Dark-Matter Violation,
-        and Triple-Gate Proof.
+      <div className="flex h-full flex-col items-center justify-center bg-[var(--bg-surface)] p-8 text-center">
+        <FileCode2 className="h-6 w-6 text-[var(--ink-tertiary)]" />
+        <p className="mt-3 text-sm font-medium text-[var(--ink-primary)]">No finding selected</p>
+        <p className="mt-1 max-w-[240px] text-xs text-[var(--ink-tertiary)]">
+          Select a node in the graph or a row from the findings list.
+        </p>
       </div>
     );
   }
 
+  const lens = LENS_META[finding.lens_id];
+  const sevScore = finding.gate2?.scores?.severity_score ?? finding.severity_hint;
+  const sev = severityTone(sevScore);
   const snap = finding.gate2?.scores ?? null;
   const g3 = finding.gate3;
+  const g3Meta = g3 ? GATE3_META[g3.status] : null;
+
+  const hasRed = Boolean(g3 && (g3.red_stdout || g3.red_stderr));
+  const hasPatch = Boolean(g3 && g3.patch_diff);
+  const hasGreen = Boolean(g3 && g3.green_stdout);
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-[#0D1119] p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-        <div>
-          <span className="font-mono-code rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] uppercase text-cyan-300">
-            {finding.lens_id}
-          </span>
-          <h2 className="mt-1 text-base font-semibold text-white">{finding.title}</h2>
+    <div
+      key={finding.id}
+      className="animate-panel-enter flex h-full flex-col bg-[var(--bg-surface)] text-[var(--ink-primary)]"
+    >
+      {/* Header */}
+      <div className="shrink-0 border-b border-[var(--border-hairline)] px-4 py-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className={`inline-flex items-center gap-1.5 font-medium ${lens.color}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${lens.dot}`} />
+              {lens.shortLabel}
+            </span>
+            <span className="text-[var(--border-strong)]">·</span>
+            <span className={`tabular-nums font-medium ${sev.text}`}>
+              Severity {sevScore}/5
+            </span>
+            {g3Meta ? (
+              <>
+                <span className="text-[var(--border-strong)]">·</span>
+                <span className={`inline-flex items-center gap-1 font-medium ${g3Meta.color}`}>
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {g3Meta.shortLabel}
+                </span>
+              </>
+            ) : null}
+          </div>
+
+          {onCloseMobile ? (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close inspector"
+              className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1 text-[var(--ink-secondary)] lg:hidden"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : null}
         </div>
-        <div className="font-mono-code flex items-center gap-2 text-[11px]">
-          <span className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-cyan-300">
-            Gate 1: {finding.violation_citation.match_type}
+
+        <h2 className="mt-2 text-[15px] font-semibold leading-snug text-[var(--ink-primary)]">
+          {finding.title}
+        </h2>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-tertiary)]">
+          <span className="inline-flex items-center gap-1">
+            <FileCode2 className="h-3.5 w-3.5" />
+            Citation: {finding.violation_citation.match_type.toLowerCase()}
           </span>
           {finding.gate2 ? (
-            <span className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-amber-300">
-              Gate 2: {finding.gate2.verdict}
-            </span>
-          ) : null}
-          {g3 ? (
-            <span className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-emerald-300">
-              Gate 3: {g3.status}
-            </span>
+            <>
+              <span>·</span>
+              <span className="inline-flex items-center gap-1">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Triage: {GATE2_LABEL[finding.gate2.verdict]}
+              </span>
+            </>
           ) : null}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* Column 1: Unwritten Law / Spec */}
-        <div className="space-y-3 rounded-md border border-cyan-500/20 bg-[#090B10] p-3">
-          <h3 className="font-mono-code text-xs font-semibold uppercase text-cyan-400">
-            1. The Unwritten Law / Spec ({finding.convention_citations.length})
-          </h3>
-          <div className="max-h-[340px] space-y-2.5 overflow-y-auto pr-1">
-            {finding.convention_citations.map((c, idx) => (
-              <div key={`${c.file_path}-${idx}`} className="rounded border border-slate-800 bg-[#0E131D] p-2">
-                <div className="font-mono-code flex items-center justify-between text-[11px] text-cyan-300">
-                  <span className="truncate">
-                    {c.file_path}:{c.line_start}-{c.line_end}
+      {/* Underline Tab Bar (matches TopNav grammar) */}
+      <div className="flex shrink-0 border-b border-[var(--border-hairline)] px-4">
+        {(
+          [
+            { id: "summary", label: "Violation", icon: AlertTriangle },
+            {
+              id: "evidence",
+              label: `Evidence (${finding.convention_citations.length})`,
+              icon: BookOpen,
+            },
+            { id: "proof", label: "Proof", icon: Terminal },
+          ] as const
+        ).map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`relative inline-flex items-center gap-1.5 py-2.5 pr-4 text-xs font-medium transition-colors duration-150 ${
+                active
+                  ? "text-[var(--ink-primary)]"
+                  : "text-[var(--ink-tertiary)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              <Icon
+                className={`h-3.5 w-3.5 ${
+                  active ? "text-[var(--accent)]" : "text-[var(--ink-tertiary)]"
+                }`}
+              />
+              {label}
+              {active ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 right-4 h-[2px] bg-[var(--accent)]"
+                />
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content */}
+      <div className="flex-1 overflow-y-auto">
+        {activeTab === "summary" ? (
+          <div className="divide-y divide-[var(--border-hairline)]">
+            <div className="p-4">
+              <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+                {finding.summary}
+              </p>
+
+              {/* Violation Source Frame */}
+              <div className="mt-4 overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--code-bg)]">
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2">
+                  <span className="font-mono-code truncate text-[11px] font-medium text-red-700 dark:text-red-300">
+                    {finding.violation_citation.file_path}:{finding.violation_citation.line_start}–
+                    {finding.violation_citation.line_end}
                   </span>
-                  <span className="text-[10px] text-slate-400">{c.match_type}</span>
+                  <CopyButton text={finding.violation_citation.exact_quote} />
                 </div>
-                <pre className="font-mono-code mt-1.5 overflow-x-auto whitespace-pre-wrap text-[11px] text-slate-200">
-                  {c.exact_quote}
+                <pre className="font-mono-code overflow-x-auto p-3 text-xs leading-relaxed text-[var(--ink-primary)]">
+                  {finding.violation_citation.exact_quote}
                 </pre>
+              </div>
+            </div>
+
+            {/* Collapsible Retrieval Gap Explanation */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setWhyOpen((prev) => !prev)}
+                className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <EyeOff className="h-3.5 w-3.5 text-[var(--ink-tertiary)]" />
+                  Why keyword & RAG retrieval misses this
+                </span>
+                {whyOpen ? (
+                  <ChevronUp className="h-3.5 w-3.5 text-[var(--ink-tertiary)]" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 text-[var(--ink-tertiary)]" />
+                )}
+              </button>
+              {whyOpen ? (
+                <div className="px-4 pb-4 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  {finding.why_retrieval_misses_it}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {activeTab === "evidence" ? (
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {finding.convention_citations.map((c, idx) => (
+              <div key={`${c.file_path}-${idx}`} className="p-4">
+                <div className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--code-bg)]">
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2">
+                    <span className="font-mono-code truncate text-[11px] font-medium text-[var(--ink-primary)]">
+                      {c.file_path}:{c.line_start}–{c.line_end}
+                    </span>
+                    <CopyButton text={c.exact_quote} />
+                  </div>
+                  <pre className="font-mono-code overflow-x-auto p-3 text-xs leading-relaxed text-[var(--ink-primary)]">
+                    {c.exact_quote}
+                  </pre>
+                </div>
               </div>
             ))}
           </div>
-        </div>
+        ) : null}
 
-        {/* Column 2: Dark Matter Violation */}
-        <div className="space-y-3 rounded-md border border-rose-500/25 bg-[#090B10] p-3">
-          <h3 className="font-mono-code text-xs font-semibold uppercase text-rose-400">
-            2. Dark-Matter Violation
-          </h3>
-          <p className="text-xs leading-relaxed text-slate-300">{finding.summary}</p>
-          <div className="rounded border border-amber-500/20 bg-amber-500/5 p-2 text-xs text-amber-200">
-            <span className="font-mono-code block text-[10px] uppercase text-amber-400">
-              Why Retrieval Misses It
-            </span>
-            {finding.why_retrieval_misses_it}
-          </div>
-          <div className="rounded border border-rose-500/30 bg-[#180B12] p-2">
-            <div className="font-mono-code text-[11px] text-rose-300">
-              {finding.violation_citation.file_path}:{finding.violation_citation.line_start}-
-              {finding.violation_citation.line_end}
-            </div>
-            <pre className="font-mono-code mt-1.5 overflow-x-auto whitespace-pre-wrap text-[11px] text-slate-100">
-              {finding.violation_citation.exact_quote}
-            </pre>
-          </div>
-        </div>
-
-        {/* Column 3: Triple-Gate Proof & Snap 1.3 */}
-        <div className="space-y-3 rounded-md border border-emerald-500/20 bg-[#090B10] p-3">
-          <h3 className="font-mono-code text-xs font-semibold uppercase text-emerald-400">
-            3. Triple-Gate Proof & Snap 1.3
-          </h3>
-          {snap ? (
-            <div className="space-y-2 rounded border border-slate-800 bg-[#0E131D] p-2.5">
-              <ProbBar label="is_real_defect" value={snap.is_real_defect} />
-              <ProbBar
-                label="requires_whole_system_context"
-                value={snap.requires_whole_system_context}
-              />
-              <ProbBar label="is_guarded_upstream" value={snap.is_guarded_upstream} invert />
-              <ProbBar
-                label="is_intentional_exception"
-                value={snap.is_intentional_exception}
-                invert
-              />
-              <div className="font-mono-code pt-1 text-[11px] text-slate-400">
-                Severity: {snap.severity_score}/5 ({Math.round(snap.severity_confidence * 100)}%
-                conf) · {snap.latency_ms}ms
+        {activeTab === "proof" ? (
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {snap ? (
+              <div className="space-y-3 p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[var(--ink-primary)]">
+                    Verification Scores
+                  </span>
+                  <span className="tabular-nums text-[11px] text-[var(--ink-tertiary)]">
+                    {Math.round(snap.severity_confidence * 100)}% conf · {snap.latency_ms}ms
+                  </span>
+                </div>
+                <ConfidenceBar label="Real defect probability" value={snap.is_real_defect} />
+                <ConfidenceBar
+                  label="Whole-system context required"
+                  value={snap.requires_whole_system_context}
+                />
+                <ConfidenceBar label="Guarded upstream" value={snap.is_guarded_upstream} invert />
+                <ConfidenceBar
+                  label="Intentional exception"
+                  value={snap.is_intentional_exception}
+                  invert
+                />
               </div>
-            </div>
-          ) : null}
+            ) : null}
 
-          {g3 ? (
-            <div className="space-y-2 rounded border border-slate-800 bg-[#0E131D] p-2.5">
-              <div className="font-mono-code text-[11px] text-emerald-300">
-                PoC Terminal ({g3.runtime ?? "static"}) · {g3.status}
+            {g3 ? (
+              <div className="p-4">
+                <div className="overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--code-bg)]">
+                  <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5">
+                    <div className="flex items-center gap-1">
+                      {hasRed ? (
+                        <button
+                          type="button"
+                          onClick={() => setTermTab("red")}
+                          className={`rounded px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                            termTab === "red"
+                              ? "bg-red-600/15 text-red-700 dark:bg-red-500/20 dark:text-red-300"
+                              : "text-[var(--ink-tertiary)] hover:text-[var(--ink-primary)]"
+                          }`}
+                        >
+                          RED
+                        </button>
+                      ) : null}
+                      {hasPatch ? (
+                        <button
+                          type="button"
+                          onClick={() => setTermTab("patch")}
+                          className={`rounded px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                            termTab === "patch"
+                              ? "bg-[var(--accent-tint)] text-[var(--accent-ink)]"
+                              : "text-[var(--ink-tertiary)] hover:text-[var(--ink-primary)]"
+                          }`}
+                        >
+                          Patch
+                        </button>
+                      ) : null}
+                      {hasGreen ? (
+                        <button
+                          type="button"
+                          onClick={() => setTermTab("green")}
+                          className={`rounded px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                            termTab === "green"
+                              ? "bg-emerald-600/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                              : "text-[var(--ink-tertiary)] hover:text-[var(--ink-primary)]"
+                          }`}
+                        >
+                          GREEN
+                        </button>
+                      ) : null}
+                    </div>
+                    <span className="font-mono-code text-[11px] text-[var(--ink-tertiary)]">
+                      {g3.runtime ?? "static"}
+                    </span>
+                  </div>
+
+                  <div className="p-3">
+                    {termTab === "red" && hasRed ? (
+                      <pre className="font-mono-code max-h-60 overflow-auto text-[11px] leading-relaxed text-red-700 dark:text-red-300">
+                        {`exit=${g3.red_exit_code}\n${g3.red_stdout}${g3.red_stderr}`}
+                      </pre>
+                    ) : null}
+                    {termTab === "patch" && hasPatch ? (
+                      <pre className="font-mono-code max-h-60 overflow-auto text-[11px] leading-relaxed text-[var(--ink-primary)]">
+                        {g3.patch_diff}
+                      </pre>
+                    ) : null}
+                    {termTab === "green" && hasGreen ? (
+                      <pre className="font-mono-code max-h-60 overflow-auto text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-300">
+                        {`exit=${g3.green_exit_code}\n${g3.green_stdout}`}
+                      </pre>
+                    ) : null}
+                    {!hasRed && !hasPatch && !hasGreen ? (
+                      <p className="text-xs text-[var(--ink-secondary)]">
+                        Static proof verified ({g3Meta?.label ?? g3.status}).
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
               </div>
-              {g3.red_stdout || g3.red_stderr ? (
-                <pre className="font-mono-code max-h-24 overflow-auto rounded bg-rose-950/40 p-2 text-[10px] text-rose-200">
-                  {`[RED exit=${g3.red_exit_code}]\n${g3.red_stdout}${g3.red_stderr}`}
-                </pre>
-              ) : null}
-              {g3.patch_diff ? (
-                <pre className="font-mono-code max-h-24 overflow-auto rounded bg-slate-900 p-2 text-[10px] text-cyan-200">
-                  {g3.patch_diff}
-                </pre>
-              ) : null}
-              {g3.green_stdout ? (
-                <pre className="font-mono-code max-h-24 overflow-auto rounded bg-emerald-950/40 p-2 text-[10px] text-emerald-200">
-                  {`[GREEN exit=${g3.green_exit_code}]\n${g3.green_stdout}`}
-                </pre>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

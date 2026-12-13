@@ -1,11 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  ChevronRight,
+  List,
+  Loader2,
+  Network,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
 
 import { EvidenceGraph } from "@/components/EvidenceGraph";
 import { ForensicDrawer } from "@/components/ForensicDrawer";
 import { TelemetryBar } from "@/components/TelemetryBar";
 import { listAvailableRepos, loadRunReport, type RepoOption } from "@/lib/dataClient";
+import { LENS_META, severityTone } from "@/lib/format";
 import type { AuditRunReport, Gate3Status, LensId } from "@/lib/types";
 
 export default function EvidenceExplorerPage() {
@@ -18,6 +28,9 @@ export default function EvidenceExplorerPage() {
   const [minSeverity, setMinSeverity] = useState<number>(1);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [railOpen, setRailOpen] = useState<boolean>(true);
+  const [mobileView, setMobileView] = useState<"list" | "graph">("list");
+  const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
@@ -64,101 +77,224 @@ export default function EvidenceExplorerPage() {
     };
   }, [repos, selectedId]);
 
+  const filteredFindings = useMemo(() => {
+    if (!report) return [];
+    return report.findings.filter((f) => {
+      if (lensFilter !== "ALL" && f.lens_id !== lensFilter) return false;
+      const g3 = f.gate3?.status ?? "PENDING";
+      if (proofFilter !== "ALL" && g3 !== proofFilter) return false;
+      const sev = f.gate2?.scores?.severity_score ?? f.severity_hint;
+      return sev >= minSeverity;
+    });
+  }, [report, lensFilter, proofFilter, minSeverity]);
+
   const selectedFinding =
     report?.findings.find((f) => f.id === selectedFindingId) ?? null;
+
   const publicRedGreenCount = report
     ? report.findings.filter((f) => f.gate3?.status === "VERIFIED_RED_GREEN").length
     : undefined;
 
+  function handleSelectFinding(id: string, openMobile = false) {
+    setSelectedFindingId(id);
+    if (openMobile) {
+      setMobileSheetOpen(true);
+    }
+  }
+
   return (
-    <div className="min-h-screen">
+    <div className="flex h-[calc(100dvh-48px)] w-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
       <TelemetryBar
         repos={repos}
         selectedRepoId={selectedId}
         onSelectRepo={setSelectedId}
-        telemetry={report?.telemetry ?? null}
-        repoLabel={report?.repo_label ?? ""}
+        report={report}
         publicRedGreenCount={publicRedGreenCount}
       />
 
-      <div className="mx-auto max-w-[1600px] space-y-4 px-4 py-4">
-        {/* Filter Bar */}
-        <div className="font-mono-code flex flex-wrap items-center gap-4 rounded-lg border border-slate-800 bg-[#0D1119] px-4 py-2.5 text-xs">
-          <label htmlFor="lens-filter" className="flex items-center gap-2 text-slate-300">
-            <span className="text-slate-400">Lens:</span>
-            <select
-              id="lens-filter"
-              name="lensFilter"
-              value={lensFilter}
-              onChange={(e) => setLensFilter(e.target.value as LensId | "ALL")}
-              className="rounded border border-slate-700 bg-[#090B10] px-2 py-1 text-slate-100"
-            >
-              <option value="ALL">All 5 Lenses</option>
-              <option value="unwritten_conventions">Unwritten Conventions</option>
-              <option value="spec_vs_code_drift">Spec vs Code Drift</option>
-              <option value="cross_boundary_contracts">Cross-Boundary Contracts</option>
-              <option value="trust_auth_gaps">Trust & Auth Gaps</option>
-              <option value="asymmetric_failure_paths">Asymmetric Failure Paths</option>
-            </select>
-          </label>
+      {error ? (
+        <div className="border-b border-red-500/30 bg-red-500/10 px-4 py-2 text-xs text-red-700 dark:text-red-300">
+          {error}
+        </div>
+      ) : null}
 
-          <label htmlFor="proof-filter" className="flex items-center gap-2 text-slate-300">
-            <span className="text-slate-400">Proof Status:</span>
-            <select
-              id="proof-filter"
-              name="proofFilter"
-              value={proofFilter}
-              onChange={(e) => setProofFilter(e.target.value as Gate3Status | "ALL")}
-              className="rounded border border-slate-700 bg-[#090B10] px-2 py-1 text-slate-100"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="VERIFIED_RED_GREEN">VERIFIED_RED_GREEN</option>
-              <option value="VERIFIED_RED_ONLY">VERIFIED_RED_ONLY</option>
-              <option value="SNAP_VERIFIED_STATIC">SNAP_VERIFIED_STATIC</option>
-            </select>
-          </label>
-
-          <label htmlFor="severity-filter" className="flex items-center gap-2 text-slate-300">
-            <span className="text-slate-400">Min Severity:</span>
-            <select
-              id="severity-filter"
-              name="minSeverity"
-              value={minSeverity}
-              onChange={(e) => setMinSeverity(Number(e.target.value))}
-              className="rounded border border-slate-700 bg-[#090B10] px-2 py-1 text-slate-100"
-            >
-              {[1, 2, 3, 4, 5].map((s) => (
-                <option key={s} value={s}>
-                  {s}+ / 5
-                </option>
-              ))}
-            </select>
-          </label>
+      {/* Mobile Switcher */}
+      <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 lg:hidden">
+        <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
+          <button
+            type="button"
+            onClick={() => setMobileView("list")}
+            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+              mobileView === "list"
+                ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            <List className="h-3.5 w-3.5" />
+            Findings ({filteredFindings.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileView("graph")}
+            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+              mobileView === "graph"
+                ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            <Network className="h-3.5 w-3.5" />
+            Graph
+          </button>
         </div>
 
-        {error ? (
-          <div className="font-mono-code rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-200">
-            {error}
+        {selectedFinding ? (
+          <button
+            type="button"
+            onClick={() => setMobileSheetOpen(true)}
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--accent-ink)]"
+          >
+            Details
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+      </div>
+
+      {/* Main Split Workbench */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {/* Left Findings Rail — flat hairline-divided rows (no card inception) */}
+        <aside
+          className={`${
+            mobileView === "list" ? "flex w-full" : "hidden"
+          } lg:flex shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-[width] duration-150 ${
+            railOpen ? "lg:w-[272px] xl:w-[292px]" : "lg:w-11"
+          }`}
+        >
+          <div className="hidden items-center justify-between border-b border-[var(--border-hairline)] px-3 py-2.5 lg:flex">
+            {railOpen ? (
+              <span className="text-xs font-semibold text-[var(--ink-primary)]">
+                Findings{" "}
+                <span className="tabular-nums ml-1 font-normal text-[var(--ink-tertiary)]">
+                  {filteredFindings.length}
+                </span>
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setRailOpen((prev) => !prev)}
+              aria-label={railOpen ? "Collapse findings rail" : "Expand findings rail"}
+              className="rounded p-1 text-[var(--ink-tertiary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+            >
+              {railOpen ? (
+                <PanelLeftClose className="h-4 w-4" />
+              ) : (
+                <PanelLeftOpen className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+
+          {railOpen || mobileView === "list" ? (
+            <div className="flex-1 divide-y divide-[var(--border-hairline)] overflow-y-auto">
+              {loading ? (
+                <div className="flex items-center justify-center py-12 text-xs text-[var(--ink-tertiary)]">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin text-[var(--accent)]" />
+                  Loading…
+                </div>
+              ) : filteredFindings.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[var(--ink-tertiary)]">
+                  No findings match filters.
+                </div>
+              ) : (
+                filteredFindings.map((f) => {
+                  const active = f.id === selectedFindingId;
+                  const sevScore = f.gate2?.scores?.severity_score ?? f.severity_hint;
+                  const sev = severityTone(sevScore);
+                  const lens = LENS_META[f.lens_id];
+                  const hasRedGreen = f.gate3?.status === "VERIFIED_RED_GREEN";
+
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => handleSelectFinding(f.id, true)}
+                      className={`w-full px-3.5 py-3 text-left transition-colors duration-150 ${
+                        active
+                          ? "bg-[var(--accent-tint)]"
+                          : "hover:bg-[var(--bg-subtle)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-[11px] font-medium ${lens.color}`}>
+                          {lens.shortLabel}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {hasRedGreen ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                          ) : null}
+                          <span
+                            className={`tabular-nums inline-flex items-center gap-1 text-[11px] font-medium ${sev.text}`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${sev.dot}`} />
+                            S{sevScore}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="mt-1 line-clamp-2 text-[13px] font-medium leading-snug text-[var(--ink-primary)]">
+                        {f.title}
+                      </div>
+                      <div className="font-mono-code mt-1 truncate text-[11px] text-[var(--ink-tertiary)]">
+                        {f.violation_citation.file_path}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          ) : null}
+        </aside>
+
+        {/* Center Evidence Graph */}
+        <section
+          className={`${
+            mobileView === "graph" ? "flex" : "hidden"
+          } lg:flex min-w-0 flex-1 flex-col`}
+        >
+          {loading ? (
+            <div className="flex h-full items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--ink-tertiary)]">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-[var(--accent)]" />
+              Loading graph…
+            </div>
+          ) : (
+            <EvidenceGraph
+              graph={report?.evidence_graph ?? { nodes: [], edges: [] }}
+              findings={report?.findings ?? []}
+              selectedFindingId={selectedFindingId}
+              onSelectFinding={(id) => handleSelectFinding(id, true)}
+              lensFilter={lensFilter}
+              onLensFilterChange={setLensFilter}
+              proofFilter={proofFilter}
+              onProofFilterChange={setProofFilter}
+              minSeverity={minSeverity}
+              onMinSeverityChange={setMinSeverity}
+            />
+          )}
+        </section>
+
+        {/* Right Docked Forensic Inspector */}
+        <aside className="hidden h-full w-[420px] shrink-0 border-l border-[var(--border-hairline)] lg:block xl:w-[460px]">
+          <ForensicDrawer finding={selectedFinding} />
+        </aside>
+
+        {/* Mobile Inspector Sheet */}
+        {mobileSheetOpen && selectedFinding ? (
+          <div className="fixed inset-0 z-50 bg-black/40 lg:hidden">
+            <div className="h-full w-full bg-[var(--bg-surface)]">
+              <ForensicDrawer
+                finding={selectedFinding}
+                onCloseMobile={() => setMobileSheetOpen(false)}
+              />
+            </div>
           </div>
         ) : null}
-
-        {loading ? (
-          <div className="font-mono-code flex h-[420px] items-center justify-center rounded-lg border border-slate-800 bg-[#0B0F17] text-xs text-slate-400">
-            Loading Evidence Graph...
-          </div>
-        ) : (
-          <EvidenceGraph
-            graph={report?.evidence_graph ?? { nodes: [], edges: [] }}
-            findings={report?.findings ?? []}
-            selectedFindingId={selectedFindingId}
-            onSelectFinding={setSelectedFindingId}
-            lensFilter={lensFilter}
-            proofFilter={proofFilter}
-            minSeverity={minSeverity}
-          />
-        )}
-
-        <ForensicDrawer finding={selectedFinding} />
       </div>
     </div>
   );
