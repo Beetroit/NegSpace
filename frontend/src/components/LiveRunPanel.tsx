@@ -107,10 +107,12 @@ export function LiveRunPanel() {
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label className="font-mono-code mb-1 block text-xs text-slate-400">
+            <label htmlFor="audit-repo-url" className="font-mono-code mb-1 block text-xs text-slate-400">
               Public GitHub Repository URL
             </label>
             <input
+              id="audit-repo-url"
+              name="repoUrl"
               type="url"
               required
               value={repoUrl}
@@ -120,11 +122,14 @@ export function LiveRunPanel() {
             />
           </div>
           <div>
-            <label className="font-mono-code mb-1 block text-xs text-slate-400">
+            <label htmlFor="audit-api-key" className="font-mono-code mb-1 block text-xs text-slate-400">
               BYO SUBQ_API_KEY (sent via X-SubQ-Api-Key header, never persisted)
             </label>
             <input
+              id="audit-api-key"
+              name="subqApiKey"
               type="password"
+              autoComplete="off"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="subq_..."
@@ -134,9 +139,11 @@ export function LiveRunPanel() {
         </div>
 
         <div className="flex flex-wrap items-center gap-6 text-xs text-slate-300">
-          <label className="flex items-center gap-2">
+          <label htmlFor="audit-passes" className="flex items-center gap-2">
             <span>Flagship Passes:</span>
             <select
+              id="audit-passes"
+              name="passes"
               value={passes}
               onChange={(e) => setPasses(Number(e.target.value))}
               className="font-mono-code rounded border border-slate-700 bg-[#090B10] px-2 py-1"
@@ -145,8 +152,10 @@ export function LiveRunPanel() {
               <option value={2}>2 passes (flagship)</option>
             </select>
           </label>
-          <label className="flex items-center gap-2">
+          <label htmlFor="audit-run-poc" className="flex items-center gap-2">
             <input
+              id="audit-run-poc"
+              name="runPoc"
               type="checkbox"
               checked={runPoc}
               onChange={(e) => setRunPoc(e.target.checked)}

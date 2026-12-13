@@ -80,9 +80,11 @@ export default function EvidenceExplorerPage() {
       <div className="mx-auto max-w-[1600px] space-y-4 px-4 py-4">
         {/* Filter Bar */}
         <div className="font-mono-code flex flex-wrap items-center gap-4 rounded-lg border border-slate-800 bg-[#0D1119] px-4 py-2.5 text-xs">
-          <label className="flex items-center gap-2 text-slate-300">
+          <label htmlFor="lens-filter" className="flex items-center gap-2 text-slate-300">
             <span className="text-slate-400">Lens:</span>
             <select
+              id="lens-filter"
+              name="lensFilter"
               value={lensFilter}
               onChange={(e) => setLensFilter(e.target.value as LensId | "ALL")}
               className="rounded border border-slate-700 bg-[#090B10] px-2 py-1 text-slate-100"
@@ -96,9 +98,11 @@ export default function EvidenceExplorerPage() {
             </select>
           </label>
 
-          <label className="flex items-center gap-2 text-slate-300">
+          <label htmlFor="proof-filter" className="flex items-center gap-2 text-slate-300">
             <span className="text-slate-400">Proof Status:</span>
             <select
+              id="proof-filter"
+              name="proofFilter"
               value={proofFilter}
               onChange={(e) => setProofFilter(e.target.value as Gate3Status | "ALL")}
               className="rounded border border-slate-700 bg-[#090B10] px-2 py-1 text-slate-100"
@@ -110,9 +114,11 @@ export default function EvidenceExplorerPage() {
             </select>
           </label>
 
-          <label className="flex items-center gap-2 text-slate-300">
+          <label htmlFor="severity-filter" className="flex items-center gap-2 text-slate-300">
             <span className="text-slate-400">Min Severity:</span>
             <select
+              id="severity-filter"
+              name="minSeverity"
               value={minSeverity}
               onChange={(e) => setMinSeverity(Number(e.target.value))}
               className="rounded border border-slate-700 bg-[#090B10] px-2 py-1 text-slate-100"
