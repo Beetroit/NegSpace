@@ -21,6 +21,7 @@ from negspace.schemas import (
     BaseModel,
     BenchReport,
     CallTelemetry,
+    LensId,
     RunStatus,
     assert_subq_strict_schema,
 )
@@ -33,6 +34,27 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 class _SmokeResponse(BaseModel):
     ok: bool
     message: str
+
+
+def parse_lenses_arg(raw: str | None) -> list[LensId] | None:
+    """Parse comma-separated lens IDs from CLI --lenses flag."""
+    if raw is None or not raw.strip():
+        return None
+    parsed: list[LensId] = []
+    for part in raw.split(","):
+        item = part.strip()
+        if not item:
+            continue
+        try:
+            lens = LensId(item)
+        except ValueError as exc:
+            valid = ", ".join(lid.value for lid in LensId)
+            raise typer.BadParameter(f"Unknown lens '{item}'. Valid lenses: {valid}") from exc
+        if lens not in parsed:
+            parsed.append(lens)
+    if not parsed:
+        raise typer.BadParameter("--lenses must specify at least one valid lens ID")
+    return parsed
 
 
 def _print_cache_telemetry_table(calls: list[CallTelemetry], title: str) -> None:
@@ -154,12 +176,16 @@ def audit(
     max_tokens: int = typer.Option(3_650_000, "--max-tokens", min=10_000, max=3_850_000),
     poc: bool = typer.Option(True, "--poc/--no-poc"),
     multimodal: bool = typer.Option(True, "--multimodal/--no-multimodal"),
+    lenses: str | None = typer.Option(
+        None, "--lenses", help="Comma-separated lens IDs (default: all 5)"
+    ),
     effort: Literal["low", "medium", "high"] | None = typer.Option(
         None, "--effort", help="Override Savant reasoning_effort (low|medium|high)"
     ),
     export_snapshot: bool = typer.Option(False, "--export-snapshot"),
 ) -> None:
     """Run a full 4M-context negative-space audit on a repository."""
+    parsed_lenses = parse_lenses_arg(lenses)
 
     async def _run() -> None:
         settings = get_settings()
@@ -181,6 +207,7 @@ def audit(
                 event_bus=bus,
                 repo_url=target if is_url else None,
                 local_path=None if is_url else target,
+                lenses=parsed_lenses,
                 passes_per_lens=passes,
                 max_tokens=max_tokens,
                 reasoning_effort=effort,

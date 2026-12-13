@@ -66,6 +66,9 @@ export default function EvidenceExplorerPage() {
 
   const selectedFinding =
     report?.findings.find((f) => f.id === selectedFindingId) ?? null;
+  const publicRedGreenCount = report
+    ? report.findings.filter((f) => f.gate3?.status === "VERIFIED_RED_GREEN").length
+    : undefined;
 
   return (
     <div className="min-h-screen">
@@ -75,6 +78,7 @@ export default function EvidenceExplorerPage() {
         onSelectRepo={setSelectedId}
         telemetry={report?.telemetry ?? null}
         repoLabel={report?.repo_label ?? ""}
+        publicRedGreenCount={publicRedGreenCount}
       />
 
       <div className="mx-auto max-w-[1600px] space-y-4 px-4 py-4">

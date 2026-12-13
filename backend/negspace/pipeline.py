@@ -288,6 +288,7 @@ async def run_audit_pipeline(
                 passes_per_lens=passes_per_lens,
                 reasoning_effort=reasoning_effort,
                 multimodal_assets=packed.manifest.multimodal_assets,
+                session_id=packed.manifest.bundle_hash,
                 on_call_complete=_on_lens_call,
             )
             calls.extend(lens_calls)

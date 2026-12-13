@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     savant_default_max_tokens: int = 64_000
     savant_retry_max_tokens: int = 110_000
     savant_chunk_idle_timeout_s: float = 240.0
+    savant_stream_wall_timeout_s: float = 1200.0
     snap_concurrency: int = 12
     savant_large_bundle_threshold_tokens: int = 200_000
 

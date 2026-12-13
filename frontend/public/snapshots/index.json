@@ -1,5 +1,16 @@
 [
   {
+    "snapshot_id": "run_01M9R4XCJ69K691GY0764N5WH9",
+    "repo_label": "https://github.com/anomalyco/opencode",
+    "filename": "https-____github.com__anomalyco__opencode--run_01M9R4XCJ69K691GY0764N5WH9.json",
+    "created_at": "2026-12-13T16:48:55.370000",
+    "tokens_packed": 1799985,
+    "verified_findings": 1,
+    "red_green_pocs": 1,
+    "cache_hit_ratio": 0.6665,
+    "equivalent_cost_usd": 0.254409
+  },
+  {
     "snapshot_id": "run_01M9Q9ATHBC59F9YGP5NKHVF16",
     "repo_label": "https://github.com/vercel/ai",
     "filename": "https-____github.com__vercel__ai--run_01M9Q9ATHBC59F9YGP5NKHVF16.json",
@@ -9,16 +20,5 @@
     "red_green_pocs": 5,
     "cache_hit_ratio": 0.9891,
     "equivalent_cost_usd": 0.096727
-  },
-  {
-    "snapshot_id": "run_01M9Q4HKQC8SVKWV6W515RCGJG",
-    "repo_label": "https://github.com/anomalyco/opencode",
-    "filename": "https-____github.com__anomalyco__opencode--run_01M9Q4HKQC8SVKWV6W515RCGJG.json",
-    "created_at": "2026-12-13T07:23:15.055718",
-    "tokens_packed": 749975,
-    "verified_findings": 19,
-    "red_green_pocs": 1,
-    "cache_hit_ratio": 0.3971,
-    "equivalent_cost_usd": 0.350382
   }
 ]

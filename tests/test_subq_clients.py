@@ -145,3 +145,53 @@ async def test_savant_upload_file_uses_multipart_not_json(
     async with SubQSavantClient(test_settings, transport=httpx.MockTransport(handler)) as client:
         fid = await client.upload_file(pdf)
     assert fid == "file_123"
+
+
+@pytest.mark.asyncio
+async def test_savant_sends_session_id_and_adaptive_low_effort(
+    test_settings: Settings,
+) -> None:
+    from negspace.lenses.runner import run_lens_sweeps
+    from negspace.schemas import savant_lens_json_schema
+
+    seen_headers: list[str | None] = []
+    seen_efforts: list[str] = []
+    valid_json = json.dumps({"lens_id": "spec_vs_code_drift", "findings": []})
+    chunk_json = json.dumps(
+        {"choices": [{"delta": {"content": valid_json}, "finish_reason": "stop"}]}
+    )
+    sse_body = f"data: {chunk_json}\n\ndata: [DONE]\n\n"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_headers.append(request.headers.get("x-session-id"))
+        sent = json.loads(request.content)
+        seen_efforts.append(sent["reasoning_effort"])
+        return httpx.Response(200, text=sse_body, headers={"content-type": "text/event-stream"})
+
+    assert test_settings.savant_stream_wall_timeout_s == pytest.approx(1200.0)
+    async with SubQSavantClient(test_settings, transport=httpx.MockTransport(handler)) as client:
+        await run_lens_sweeps(
+            client,
+            bundle_text="// bundle",
+            estimated_bundle_tokens=1_800_000,
+            lenses=[LensId.SPEC_VS_CODE_DRIFT],
+            session_id="bundle_abc123",
+        )
+        assert savant_lens_json_schema()["type"] == "object"
+
+    assert seen_headers == ["bundle_abc123"]
+    assert seen_efforts == ["low"]
+
+
+def test_cli_parse_lenses_arg() -> None:
+    import typer
+
+    from negspace.cli import parse_lenses_arg
+
+    assert parse_lenses_arg(None) is None
+    assert parse_lenses_arg("spec_vs_code_drift, unwritten_conventions, spec_vs_code_drift") == [
+        LensId.SPEC_VS_CODE_DRIFT,
+        LensId.UNWRITTEN_CONVENTIONS,
+    ]
+    with pytest.raises(typer.BadParameter):
+        parse_lenses_arg("not_a_real_lens")

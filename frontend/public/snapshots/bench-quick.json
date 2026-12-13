@@ -1,0 +1,181 @@
+{
+  "bench_id": "bnch_01M9Q2ZPHDV2VJ573NE5Z806KE",
+  "mode": "quick",
+  "track": "synthetic_track_a",
+  "created_at": "2026-12-13T06:55:59.533836Z",
+  "corpus_tokens": 433994,
+  "planted_defects_count": 12,
+  "systems": [
+    {
+      "system_name": "RAG-64K",
+      "recall_pct": 83.33,
+      "precision_pct": 58.82,
+      "f1_score": 68.97,
+      "hallucination_rate_pct": 0.0,
+      "total_cost_usd": 0.043858,
+      "cache_hit_pct": 0.0,
+      "latency_s": 529.81
+    },
+    {
+      "system_name": "GREP-AGENT-128K",
+      "recall_pct": 41.67,
+      "precision_pct": 83.33,
+      "f1_score": 55.56,
+      "hallucination_rate_pct": 0.0,
+      "total_cost_usd": 0.017632,
+      "cache_hit_pct": 5.85,
+      "latency_s": 493.21
+    },
+    {
+      "system_name": "NegSpace (Savant 4M + Snap 1.3)",
+      "recall_pct": 83.33,
+      "precision_pct": 90.91,
+      "f1_score": 86.96,
+      "hallucination_rate_pct": 0.0,
+      "total_cost_usd": 0.063922,
+      "cache_hit_pct": 79.97,
+      "latency_s": 260.15
+    }
+  ],
+  "missed_cases": [
+    {
+      "system_name": "RAG-64K",
+      "defect_id": "gt_02",
+      "defect_title": "billing_reconcile omits emit_audit_trail",
+      "lens_id": "unwritten_conventions",
+      "failure_mode": "RETRIEVED_BOTH_MISSED_SYNTHESIS",
+      "detail": "Retrieved both violating and convention files but missed cross-file synthesis"
+    },
+    {
+      "system_name": "RAG-64K",
+      "defect_id": "gt_03",
+      "defect_title": "archive_store omits soft-delete filter",
+      "lens_id": "unwritten_conventions",
+      "failure_mode": "NEVER_RETRIEVED_VIOLATING_FILE",
+      "detail": "Violating file services/storage/repos/archive_store.py was never retrieved"
+    },
+    {
+      "system_name": "GREP-AGENT-128K",
+      "defect_id": "gt_01",
+      "defect_title": "ledger_export omits requireTenantScope",
+      "lens_id": "unwritten_conventions",
+      "failure_mode": "NEVER_RETRIEVED_VIOLATING_FILE",
+      "detail": "Violating file packages/api/src/routes/ledger_export.ts was never retrieved"
+    },
+    {
+      "system_name": "GREP-AGENT-128K",
+      "defect_id": "gt_02",
+      "defect_title": "billing_reconcile omits emit_audit_trail",
+      "lens_id": "unwritten_conventions",
+      "failure_mode": "NEVER_RETRIEVED_VIOLATING_FILE",
+      "detail": "Violating file services/workers/jobs/billing_reconcile.py was never retrieved"
+    },
+    {
+      "system_name": "GREP-AGENT-128K",
+      "defect_id": "gt_03",
+      "defect_title": "archive_store omits soft-delete filter",
+      "lens_id": "unwritten_conventions",
+      "failure_mode": "NEVER_RETRIEVED_VIOLATING_FILE",
+      "detail": "Violating file services/storage/repos/archive_store.py was never retrieved"
+    },
+    {
+      "system_name": "GREP-AGENT-128K",
+      "defect_id": "gt_08",
+      "defect_title": "Env var mismatch QUEUE_CONCURRENCY vs WORKER_THREADS",
+      "lens_id": "cross_boundary_contracts",
+      "failure_mode": "NEVER_RETRIEVED_VIOLATING_FILE",
+      "detail": "Violating file services/workers/boot.py was never retrieved"
+    },
+    {
+      "system_name": "GREP-AGENT-128K",
+      "defect_id": "gt_09",
+      "defect_title": "avatar_download lacks path containment check",
+      "lens_id": "trust_auth_gaps",
+      "failure_mode": "NEVER_RETRIEVED_VIOLATING_FILE",
+      "detail": "Violating file services/files/avatar_download.py was never retrieved"
+    },
+    {
+      "system_name": "GREP-AGENT-128K",
+      "defect_id": "gt_11",
+      "defect_title": "execute_refund silently swallows Exception returning None",
+      "lens_id": "asymmetric_failure_paths",
+      "failure_mode": "NEVER_RETRIEVED_VIOLATING_FILE",
+      "detail": "Violating file services/payments/refund.py was never retrieved"
+    },
+    {
+      "system_name": "GREP-AGENT-128K",
+      "defect_id": "gt_12",
+      "defect_title": "runWithHandle leaks lock on exception (no try/finally)",
+      "lens_id": "asymmetric_failure_paths",
+      "failure_mode": "NEVER_RETRIEVED_VIOLATING_FILE",
+      "detail": "Violating file packages/queue/src/lock_leaky.ts was never retrieved"
+    }
+  ],
+  "savant_calls": [
+    {
+      "model": "subq-savant-1.4",
+      "purpose": "lens:unwritten_conventions:pass_1",
+      "prompt_tokens": 388648,
+      "cached_tokens": 0,
+      "completion_tokens": 4134,
+      "reasoning_tokens": 3587,
+      "ttft_ms": 57969.11,
+      "total_ms": 63222.08,
+      "cache_hit_ratio": 0.0,
+      "equivalent_cost_usd": 0.040932,
+      "usage_reported": true
+    },
+    {
+      "model": "subq-savant-1.4",
+      "purpose": "lens:spec_vs_code_drift:pass_1",
+      "prompt_tokens": 388643,
+      "cached_tokens": 388480,
+      "completion_tokens": 2074,
+      "reasoning_tokens": 1398,
+      "ttft_ms": 20501.64,
+      "total_ms": 28105.21,
+      "cache_hit_ratio": 0.9996,
+      "equivalent_cost_usd": 0.004938,
+      "usage_reported": true
+    },
+    {
+      "model": "subq-savant-1.4",
+      "purpose": "lens:cross_boundary_contracts:pass_1",
+      "prompt_tokens": 388655,
+      "cached_tokens": 388480,
+      "completion_tokens": 4997,
+      "reasoning_tokens": 3631,
+      "ttft_ms": 52039.03,
+      "total_ms": 66698.8,
+      "cache_hit_ratio": 0.9995,
+      "equivalent_cost_usd": 0.006401,
+      "usage_reported": true
+    },
+    {
+      "model": "subq-savant-1.4",
+      "purpose": "lens:trust_auth_gaps:pass_1",
+      "prompt_tokens": 388644,
+      "cached_tokens": 388480,
+      "completion_tokens": 3451,
+      "reasoning_tokens": 1824,
+      "ttft_ms": 25351.56,
+      "total_ms": 39320.76,
+      "cache_hit_ratio": 0.9996,
+      "equivalent_cost_usd": 0.005627,
+      "usage_reported": true
+    },
+    {
+      "model": "subq-savant-1.4",
+      "purpose": "lens:asymmetric_failure_paths:pass_1",
+      "prompt_tokens": 388629,
+      "cached_tokens": 388480,
+      "completion_tokens": 4248,
+      "reasoning_tokens": 3661,
+      "ttft_ms": 52238.31,
+      "total_ms": 61379.56,
+      "cache_hit_ratio": 0.9996,
+      "equivalent_cost_usd": 0.006024,
+      "usage_reported": true
+    }
+  ]
+}

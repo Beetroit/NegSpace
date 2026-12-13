@@ -9,6 +9,7 @@ interface TelemetryBarProps {
   onSelectRepo: (id: string) => void;
   telemetry: RunTelemetrySummary | null;
   repoLabel: string;
+  publicRedGreenCount?: number;
 }
 
 export function TelemetryBar({
@@ -17,6 +18,7 @@ export function TelemetryBar({
   onSelectRepo,
   telemetry,
   repoLabel,
+  publicRedGreenCount,
 }: TelemetryBarProps) {
   const tokensM = telemetry ? (telemetry.tokens_packed / 1_000_000).toFixed(2) : "0.00";
   const cachePct =
@@ -27,6 +29,10 @@ export function TelemetryBar({
     telemetry && telemetry.equivalent_cost_usd !== null
       ? `$${telemetry.equivalent_cost_usd.toFixed(2)}`
       : "—";
+  const redactedPocCount =
+    telemetry && publicRedGreenCount !== undefined
+      ? Math.max(0, telemetry.gate3_red_green - publicRedGreenCount)
+      : 0;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 bg-[#0D1119] px-4 py-3">
@@ -76,6 +82,9 @@ export function TelemetryBar({
           </span>
           <span className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-emerald-300">
             {telemetry.gate3_red_green} RED→GREEN PoCs
+            {redactedPocCount > 0 && publicRedGreenCount !== undefined
+              ? ` (${publicRedGreenCount} public · ${redactedPocCount} redacted)`
+              : ""}
           </span>
         </div>
       ) : null}

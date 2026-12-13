@@ -155,6 +155,7 @@ class SubQSavantClient:
         estimated_input_tokens: int = 0,
         reasoning_effort: Literal["low", "medium", "high"] = "high",
         max_tokens: int | None = None,
+        session_id: str | None = None,
     ) -> SavantCallResult[T]:
         """Execute streaming Chat Completions and validate strict structured JSON output."""
         target_max_tokens = (
@@ -174,8 +175,10 @@ class SubQSavantClient:
             )
             if estimated_input_tokens >= self._settings.savant_large_bundle_threshold_tokens:
                 async with self._large_bundle_sem:
-                    return await self._stream_with_retries(payload, purpose=purpose)
-            return await self._stream_with_retries(payload, purpose=purpose)
+                    return await self._stream_with_retries(
+                        payload, purpose=purpose, session_id=session_id
+                    )
+            return await self._stream_with_retries(payload, purpose=purpose, session_id=session_id)
 
         content, reasoning, finish_reason, telemetry = await _execute_once(
             reasoning_effort, target_max_tokens
@@ -228,11 +231,12 @@ class SubQSavantClient:
         payload: dict[str, object],
         *,
         purpose: str,
+        session_id: str | None = None,
     ) -> tuple[str, str, str | None, CallTelemetry]:
         last_error: Exception | None = None
         for attempt in range(len(BACKOFF_SCHEDULE_S) + 1):
             try:
-                return await self._stream_once(payload, purpose=purpose)
+                return await self._stream_once(payload, purpose=purpose, session_id=session_id)
             except SubQAPIError as exc:
                 if exc.status_code not in RETRYABLE_STATUS_CODES:
                     raise
@@ -261,6 +265,7 @@ class SubQSavantClient:
         payload: dict[str, object],
         *,
         purpose: str,
+        session_id: str | None = None,
     ) -> tuple[str, str, str | None, CallTelemetry]:
         started = time.perf_counter()
         ttft_ms: float | None = None
@@ -269,7 +274,10 @@ class SubQSavantClient:
         finish_reason: str | None = None
         usage_obj: dict[str, object] | None = None
 
-        async with self._client.stream("POST", "/chat/completions", json=payload) as resp:
+        extra_headers = {"x-session-id": session_id} if session_id else None
+        async with self._client.stream(
+            "POST", "/chat/completions", json=payload, headers=extra_headers
+        ) as resp:
             if resp.status_code >= 400:
                 body_bytes = await resp.aread()
                 body_text = body_bytes.decode("utf-8", errors="replace")[:500]
@@ -279,8 +287,11 @@ class SubQSavantClient:
                 )
 
             async for raw_line in resp.aiter_lines():
-                if (time.perf_counter() - started) > 600.0:
-                    raise httpx.ReadTimeout("Savant stream exceeded 600s wall-clock cap")
+                wall_cap = self._settings.savant_stream_wall_timeout_s
+                if (time.perf_counter() - started) > wall_cap:
+                    raise httpx.ReadTimeout(
+                        f"Savant stream exceeded {wall_cap:.0f}s wall-clock cap"
+                    )
                 line = raw_line.strip()
                 if not line or not line.startswith("data:"):
                     continue

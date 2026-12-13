@@ -194,6 +194,7 @@ async def run_negspace_bench(
             estimated_bundle_tokens=packed.manifest.total_tokens,
             lenses=lenses,
             passes_per_lens=1,
+            session_id=packed.manifest.bundle_hash,
         )
         g1 = verify_findings_gate1(candidates, manifest=packed.manifest, repo_root=corpus.root_path)
         g2 = await verify_findings_gate2(

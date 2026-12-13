@@ -88,16 +88,18 @@ async def run_lens_sweeps(
     passes_per_lens: int = 1,
     reasoning_effort: Literal["low", "medium", "high"] | None = None,
     multimodal_assets: list[MultimodalAssetEntry] | None = None,
+    session_id: str | None = None,
     on_call_complete: Callable[[LensId, int, CallTelemetry, int], Awaitable[None]] | None = None,
 ) -> tuple[list[MergedCandidate], list[CallTelemetry]]:
     """Run sequential cache-warmed Savant sweeps across selected lenses."""
     schema = savant_lens_json_schema()
     raw_candidates: list[tuple[LensId, SavantCandidateFinding]] = []
     telemetries: list[CallTelemetry] = []
+    # Per SubQ Savant 1.4 docs, reasoning_effort='medium' aliases to 'high'.
     effort: Literal["low", "medium", "high"] = (
         reasoning_effort
         if reasoning_effort is not None
-        else ("medium" if estimated_bundle_tokens >= 1_500_000 else "high")
+        else ("low" if estimated_bundle_tokens >= 1_500_000 else "high")
     )
 
     for lens_id in lenses:
@@ -116,6 +118,7 @@ async def run_lens_sweeps(
                 purpose=f"lens:{lens_id.value}:pass_{pass_idx}",
                 estimated_input_tokens=estimated_bundle_tokens,
                 reasoning_effort=effort,
+                session_id=session_id,
             )
             telemetries.append(result.telemetry)
             for finding in result.parsed.findings:
