@@ -1,1 +1,13 @@
-[]
+[
+  {
+    "snapshot_id": "run_01M9Q4HKQC8SVKWV6W515RCGJG",
+    "repo_label": "https://github.com/anomalyco/opencode",
+    "filename": "https-____github.com__anomalyco__opencode--run_01M9Q4HKQC8SVKWV6W515RCGJG.json",
+    "created_at": "2026-12-13T07:23:15.055718",
+    "tokens_packed": 749975,
+    "verified_findings": 19,
+    "red_green_pocs": 1,
+    "cache_hit_ratio": 0.3971,
+    "equivalent_cost_usd": 0.350382
+  }
+]
