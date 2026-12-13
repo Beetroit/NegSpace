@@ -27,6 +27,7 @@ frontend/node_modules/
 frontend/.next/
 frontend/out/
 frontend/.vercel/
+.wrangler/
 npm-debug.log*
 pnpm-debug.log*
 
