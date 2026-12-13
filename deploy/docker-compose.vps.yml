@@ -1,5 +1,5 @@
 # Production VPS override: binds backend locally on 127.0.0.1:8010 and exposes
-# https://api.negspace.ckellz.dev over a zero-trust Cloudflare Tunnel (`app_net`).
+# https://negspace-api.ckellz.dev over a zero-trust Cloudflare Tunnel (`app_net`).
 # Usage on VPS:
 #   docker compose -f docker-compose.yml -f deploy/docker-compose.vps.yml up --build -d backend sandbox cloudflared
 services:
@@ -22,10 +22,12 @@ services:
       - NEGSPACE_CORS_ORIGINS=https://negspace.ckellz.dev,http://localhost:3000
 
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: python:3.13-slim
     container_name: negspace-cloudflared
     restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "run"]
+    volumes:
+      - ${CLOUDFLARED_BIN:-/home/ckellz/.local/bin/cloudflared}:/usr/local/bin/cloudflared:ro
+    command: ["/usr/local/bin/cloudflared", "tunnel", "--no-autoupdate", "run"]
     environment:
       - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
     networks:

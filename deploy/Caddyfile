@@ -1,4 +1,4 @@
-api.negspace.ckellz.dev {
+negspace-api.ckellz.dev {
     reverse_proxy 127.0.0.1:8000 {
         flush_interval -1
         header_up X-Real-IP {remote_host}

@@ -40,12 +40,12 @@ make bench MODE=quick
 make export-snapshots
 ```
 
-## Production Split Deployment (`negspace.ckellz.dev` + `api.negspace.ckellz.dev`)
+## Production Split Deployment (`negspace.ckellz.dev` + `negspace-api.ckellz.dev`)
 
-- **Vercel Showcase (`negspace.ckellz.dev`):**
-  - Connect repo with root directory `frontend/`.
-  - Set `NEXT_PUBLIC_DATA_MODE=hybrid` and `NEXT_PUBLIC_API_URL=https://api.negspace.ckellz.dev` so `/` and `/bench` serve static `/snapshots/*.json` from Vercel CDN while `/audit` streams live BYOK audits from your VPS.
-- **VPS Backend + Air-Gapped Sandbox (`<your-vps>`, `api.negspace.ckellz.dev`):**
+- **Static CDN Showcase (`negspace.ckellz.dev` — Cloudflare Pages or Vercel):**
+  - Connect repo with root directory `frontend/` (or deploy `NEXT_OUTPUT_MODE=export` build to Cloudflare Pages).
+  - Set `NEXT_PUBLIC_DATA_MODE=hybrid` and `NEXT_PUBLIC_API_URL=https://negspace-api.ckellz.dev` so `/` and `/bench` serve static `/snapshots/*.json` from global edge CDN while `/audit` streams live BYOK audits from your VPS.
+- **VPS Backend + Air-Gapped Sandbox (`<your-vps>`, `negspace-api.ckellz.dev`):**
   - Configure `.env` on VPS:
     ```env
     NEGSPACE_PUBLIC_MODE=true
@@ -55,5 +55,4 @@ make export-snapshots
     NEGSPACE_CORS_ORIGINS=https://negspace.ckellz.dev
     NEGSPACE_MAX_CONCURRENT_AUDITS_PER_IP=2
     ```
-  - Start the 3-service stack: `docker compose up --build -d`
-  - Point Caddy (`deploy/Caddyfile`) at `127.0.0.1:8000` with `flush_interval -1` for real-time SSE streaming.
+  - Start the production VPS stack via Cloudflare Tunnel (`deploy/docker-compose.vps.yml`): `docker compose -f docker-compose.yml -f deploy/docker-compose.vps.yml up --build -d backend sandbox cloudflared`, or front `127.0.0.1:8000` with Caddy (`deploy/Caddyfile`) using `flush_interval -1` for real-time SSE streaming.
