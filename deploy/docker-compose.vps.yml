@@ -18,7 +18,7 @@ services:
       - NEGSPACE_PUBLIC_MODE=true
       - NEGSPACE_REQUIRE_BYOK_IN_PUBLIC=true
       - NEGSPACE_TRUST_PROXY=true
-      - NEGSPACE_CORS_ORIGINS=["https://negspace.ckellz.dev","http://localhost:3000"]
+      - NEGSPACE_CORS_ORIGINS=https://negspace.ckellz.dev,http://localhost:3000
 
   cloudflared:
     image: cloudflare/cloudflared:latest
