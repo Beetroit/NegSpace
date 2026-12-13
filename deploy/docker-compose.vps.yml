@@ -4,6 +4,7 @@
 #   docker compose -f docker-compose.yml -f deploy/docker-compose.vps.yml up --build -d backend sandbox cloudflared
 services:
   backend:
+    user: "1001:1001"
     ports: !override
       - "127.0.0.1:8010:8000"
     environment:
