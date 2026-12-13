@@ -1,7 +1,8 @@
-# Production VPS override: binds backend locally on 127.0.0.1:8010 and exposes
-# https://negspace-api.ckellz.dev over a zero-trust Cloudflare Tunnel (`app_net`).
+# Production VPS override: binds backend locally on 127.0.0.1:8010 (exposed at
+# https://negspace-api.ckellz.dev via Cloudflare Tunnel on `app_net`) and
+# binds frontend locally on 127.0.0.1:3010 (avoiding host port 3000 collisions).
 # Usage on VPS:
-#   docker compose -f docker-compose.yml -f deploy/docker-compose.vps.yml up --build -d backend sandbox cloudflared
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.vps.yml up --build -d
 services:
   backend:
     user: "1001:1001"
@@ -20,6 +21,14 @@ services:
       - NEGSPACE_REQUIRE_BYOK_IN_PUBLIC=true
       - NEGSPACE_TRUST_PROXY=true
       - NEGSPACE_CORS_ORIGINS=https://negspace.ckellz.dev,http://localhost:3000
+
+  frontend:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: https://negspace-api.ckellz.dev
+        NEXT_PUBLIC_DATA_MODE: hybrid
+    ports: !override
+      - "127.0.0.1:3010:3000"
 
   cloudflared:
     image: python:3.13-slim
