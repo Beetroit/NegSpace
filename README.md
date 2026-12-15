@@ -61,12 +61,12 @@ All partner audits are published as static snapshots on **[https://negspace.ckel
 
 ### Public Verified `RED → GREEN` PoCs (Inspectable on `negspace.ckellz.dev`)
 
-| Repo | Finding | Location (`Gate 1: EXACT`) | Snap `is_real_defect` | PoC Summary (`RED exit=1` → `GREEN exit=0`) |
-| --- | --- | --- | ---: | --- |
-| `anomalyco/opencode` | GitHub PR search tool advertises rich PR results it never returns | `.opencode/tool/github-pr-search.ts:60` | `1.00` | Description promises PR number, author, state, labels, snippet & state filter; code hardcodes `state:open` and formats only `title` + `html_url`. |
-| `vercel/ai` | Speech player uses 10-second skip icons but skips 2 seconds | `apps/docs/components/home/hero-interactive/speech-generation.tsx:10` | `0.99` | Renders `IconRewind10Seconds` / `IconForward10Seconds` (sibling `core-preview` uses `seek(±10)`), but sets `const SKIP_SECONDS = 2;`. |
-| `vercel/ai` | Changeset error text claims only patch bumps are allowed, while pre-release allows minor & major | `.github/workflows/actions/verify-changesets/index.js:174` | `0.91` | Logic permits `patch`, `minor`, and `major` in pre-release mode, contradicting hardcoded `"only 'patch' is allowed"` error text. |
-| `vercel/ai` | Reply copy button leaves the clipboard promise unhandled | `apps/playground/components/model-column.tsx:236` | `0.98` | Calls `navigator.clipboard.writeText(text).then(...)` with no availability guard or `.catch()`, causing unhandled rejections. |
+| Repo | Finding | Location (`Gate 1: EXACT`) | Snap `is_real_defect` | Upstream Issue | PoC Summary (`RED exit=1` → `GREEN exit=0`) |
+| --- | --- | --- | ---: | --- | --- |
+| `anomalyco/opencode` | GitHub PR search tool advertises rich PR results it never returns | `.opencode/tool/github-pr-search.ts:60` | `1.00` | [`#71336`](https://github.com/anomalyco/opencode/issues/71336) *(confirmed; closed as internal tooling)* | Description promises PR number, author, state, labels, snippet & state filter; code hardcodes `state:open` and formats only `title` + `html_url`. |
+| `vercel/ai` | Speech player uses 10-second skip icons but skips 2 seconds | `apps/docs/components/home/hero-interactive/speech-generation.tsx:10` | `0.99` | [`#26255`](https://github.com/vercel/ai/issues/26255) | Renders `IconRewind10Seconds` / `IconForward10Seconds` (sibling `core-preview` uses `seek(±10)`), but sets `const SKIP_SECONDS = 2;`. |
+| `vercel/ai` | Changeset error text claims only patch bumps are allowed, while pre-release allows minor & major | `.github/workflows/actions/verify-changesets/index.js:174` | `0.91` | [`#26256`](https://github.com/vercel/ai/issues/26256) | Logic permits `patch`, `minor`, and `major` in pre-release mode, contradicting hardcoded `"only 'patch' is allowed"` error text. |
+| `vercel/ai` | Reply copy button leaves the clipboard promise unhandled | `apps/playground/components/model-column.tsx:236` | `0.98` | — | Calls `navigator.clipboard.writeText(text).then(...)` with no availability guard or `.catch()`, causing unhandled rejections. |
 
 *(Plus `2` `responsible_disclosure_required=True` PoCs in `vercel/ai` — `examples/ai-e2e-next/app/api/files/route.ts` and `examples/ai-e2e-next/app/api/chat/mcp-elicitation/elicitation-store.ts` — whose `gate3` payloads are automatically redacted in the public snapshot export via `redact_report_for_snapshot()`.)*
 
