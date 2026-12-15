@@ -18,7 +18,7 @@ import {
   Terminal,
 } from "lucide-react";
 
-import { canRunLiveAudit, getRunEventsUrl, startLiveAudit } from "@/lib/dataClient";
+import { canRunLiveAudit, getApiUrl, getRunEventsUrl, startLiveAudit } from "@/lib/dataClient";
 import type { LensId, RunSseEvent } from "@/lib/types";
 
 const ALL_LENSES: LensId[] = [
@@ -81,6 +81,41 @@ export function LiveRunPanel() {
   const [events, setEvents] = useState<RunSseEvent[]>([]);
   const [copied, setCopied] = useState(false);
   const [showRaw, setShowRaw] = useState(false);
+  const [sandboxState, setSandboxState] = useState<
+    "checking" | "ready" | "degraded" | "offline"
+  >(liveEnabled ? "checking" : "offline");
+
+  useEffect(() => {
+    const apiBase = getApiUrl();
+    if (!liveEnabled || !apiBase) {
+      setSandboxState("offline");
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    fetch(`${apiBase}/health`, { cache: "no-store", signal: ctrl.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as { status?: string; sandbox_ok?: boolean };
+        if (data.status === "ok" && data.sandbox_ok) {
+          setSandboxState("ready");
+        } else if (data.status === "ok") {
+          setSandboxState("degraded");
+        } else {
+          setSandboxState("offline");
+        }
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) {
+          setSandboxState("offline");
+        }
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [liveEnabled]);
 
   useEffect(() => {
     if (!activeRunId || !liveEnabled) return;
@@ -265,7 +300,30 @@ export function LiveRunPanel() {
             {submitting ? "Starting audit…" : "Start Audit"}
           </button>
 
-          {!liveEnabled ? (
+          {liveEnabled ? (
+            <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-[var(--ink-tertiary)]">
+              <span className="truncate">
+                Or run locally via CLI:{" "}
+                <code className="font-mono-code text-[var(--ink-secondary)]">{cliCommand}</code>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(cliCommand);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              >
+                {copied ? (
+                  <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+          ) : (
             <div className="border-t border-[var(--border-hairline)] pt-4">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
@@ -293,7 +351,7 @@ export function LiveRunPanel() {
                 {cliCommand}
               </pre>
             </div>
-          ) : null}
+          )}
 
           {error ? (
             <div className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300">
@@ -317,15 +375,33 @@ export function LiveRunPanel() {
             ) : null}
           </div>
 
-          {events.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setShowRaw((prev) => !prev)}
-              className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-            >
-              {showRaw ? "Formatted" : "Raw JSON"}
-            </button>
-          ) : null}
+          <div className="flex items-center gap-2">
+            {sandboxState === "ready" ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Live Air-Gapped Sandbox Ready
+              </span>
+            ) : sandboxState === "degraded" ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                API Online · Sandbox Unavailable
+              </span>
+            ) : sandboxState === "checking" ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--ink-tertiary)]">
+                Checking Sandbox…
+              </span>
+            ) : null}
+
+            {events.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setShowRaw((prev) => !prev)}
+                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              >
+                {showRaw ? "Formatted" : "Raw JSON"}
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {/* Hairline 5-Stage Stepper */}

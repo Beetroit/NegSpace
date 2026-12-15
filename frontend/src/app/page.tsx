@@ -15,7 +15,7 @@ import { EvidenceGraph } from "@/components/EvidenceGraph";
 import { ForensicDrawer } from "@/components/ForensicDrawer";
 import { TelemetryBar } from "@/components/TelemetryBar";
 import { listAvailableRepos, loadRunReport, type RepoOption } from "@/lib/dataClient";
-import { LENS_META, severityTone } from "@/lib/format";
+import { LENS_META, severityTone, sortFindings } from "@/lib/format";
 import type { AuditRunReport, Gate3Status, LensId } from "@/lib/types";
 
 export default function EvidenceExplorerPage() {
@@ -23,6 +23,7 @@ export default function EvidenceExplorerPage() {
   const [selectedId, setSelectedId] = useState<string>("");
   const [report, setReport] = useState<AuditRunReport | null>(null);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
+  const [focusNonce, setFocusNonce] = useState<number>(0);
   const [lensFilter, setLensFilter] = useState<LensId | "ALL">("ALL");
   const [proofFilter, setProofFilter] = useState<Gate3Status | "ALL">("ALL");
   const [minSeverity, setMinSeverity] = useState<number>(1);
@@ -63,8 +64,10 @@ export default function EvidenceExplorerPage() {
     loadRunReport(opt)
       .then((rep) => {
         if (!active) return;
+        const sorted = sortFindings(rep.findings);
         setReport(rep);
-        setSelectedFindingId(rep.findings[0]?.id ?? null);
+        setSelectedFindingId(sorted[0]?.id ?? null);
+        setFocusNonce((n) => n + 1);
         setLoading(false);
       })
       .catch((err) => {
@@ -77,16 +80,20 @@ export default function EvidenceExplorerPage() {
     };
   }, [repos, selectedId]);
 
+  const sortedFindings = useMemo(
+    () => (report ? sortFindings(report.findings) : []),
+    [report],
+  );
+
   const filteredFindings = useMemo(() => {
-    if (!report) return [];
-    return report.findings.filter((f) => {
+    return sortedFindings.filter((f) => {
       if (lensFilter !== "ALL" && f.lens_id !== lensFilter) return false;
       const g3 = f.gate3?.status ?? "PENDING";
       if (proofFilter !== "ALL" && g3 !== proofFilter) return false;
       const sev = f.gate2?.scores?.severity_score ?? f.severity_hint;
       return sev >= minSeverity;
     });
-  }, [report, lensFilter, proofFilter, minSeverity]);
+  }, [sortedFindings, lensFilter, proofFilter, minSeverity]);
 
   const selectedFinding =
     report?.findings.find((f) => f.id === selectedFindingId) ?? null;
@@ -97,6 +104,7 @@ export default function EvidenceExplorerPage() {
 
   function handleSelectFinding(id: string, openMobile = false) {
     setSelectedFindingId(id);
+    setFocusNonce((n) => n + 1);
     if (openMobile) {
       setMobileSheetOpen(true);
     }
@@ -266,8 +274,9 @@ export default function EvidenceExplorerPage() {
           ) : (
             <EvidenceGraph
               graph={report?.evidence_graph ?? { nodes: [], edges: [] }}
-              findings={report?.findings ?? []}
+              findings={sortedFindings}
               selectedFindingId={selectedFindingId}
+              focusNonce={focusNonce}
               onSelectFinding={(id) => handleSelectFinding(id, true)}
               lensFilter={lensFilter}
               onLensFilterChange={setLensFilter}

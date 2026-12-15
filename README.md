@@ -31,9 +31,9 @@ Head-to-head ablation using the exact same `subq-savant-1.4` model on determinis
 
 | System | Recall | Precision | F1 | Hallucination | Cache Hit | Equiv. Cost | Latency |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **NegSpace (`subq-savant-1.4` + `subq-snap-1.3`)** | **100.0%** | **85.71%** | **92.31** | **0.0%** | **80.0%** (`99.99%–100.0%` Lenses 2–5) | `$0.3659` | `1349.88s` |
-| `RAG-64K` (BM25 + ONNX `fastembed` + RRF) | 91.67% | 68.75% | 78.57 | 0.0% | 0.0% | `$0.0407` | `1289.64s` |
-| `GREP-AGENT-128K` (15-turn tool agent) | 16.67% | 66.67% | 26.67 | 0.0% | 7.54% | `$0.0107` | `249.50s` |
+| **NegSpace (`subq-savant-1.4` + `subq-snap-1.3`)** | **100.0%** | **85.7%** | **92.3** | **0%** | **80.0%** (`99.99%–100.0%` Lenses 2–5) | `$0.37` | `22m 30s` |
+| `RAG-64K` (BM25 + ONNX `fastembed` + RRF) | 91.7% | 68.8% | 78.6 | 0% | 0.0% | `$0.04` | `21m 30s` |
+| `GREP-AGENT-128K` (15-turn tool agent) | 16.7% | 66.7% | 26.7 | 0% | 7.5% | `$0.01` | `4m 10s` |
 
 - **Win at 2.85M tokens:** **`+13.74` F1** over Hybrid ONNX RAG and **`+65.64` F1** over 15-turn Grep Agent (`100.0%` recall vs `16.67%` recall — Grep missed 10/12 defects via `NEVER_RETRIEVED_VIOLATING_FILE` and `TURN_OR_CONTEXT_BUDGET_EXHAUSTED`).
 - **Prefix Cache Proof (`2,551,048` prompt tokens):** Lens 1 uncached `$0.2570` (`102.3s` TTFT) → Lenses 2–5 **`99.99%–100.0%` cached** (`2,550,912–2,551,040` cached tokens), **`$0.0264–$0.0293` per lens** (`33.0s–36.8s` TTFT on cached lenses).

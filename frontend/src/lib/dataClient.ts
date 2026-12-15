@@ -44,6 +44,7 @@ export interface RepoOption {
   label: string;
   source: "live_run" | "snapshot";
   filename?: string;
+  tokensPacked?: number;
 }
 
 export async function listAvailableRepos(): Promise<RepoOption[]> {
@@ -55,6 +56,7 @@ export async function listAvailableRepos(): Promise<RepoOption[]> {
       label: s.repo_label,
       source: "snapshot" as const,
       filename: s.filename,
+      tokensPacked: s.tokens_packed,
     }));
   }
 
@@ -68,7 +70,12 @@ export async function listAvailableRepos(): Promise<RepoOption[]> {
   for (const r of runs) {
     if (r.status === "COMPLETED") {
       seen.add(r.run_id);
-      out.push({ id: r.run_id, label: r.repo_label, source: "live_run" });
+      out.push({
+        id: r.run_id,
+        label: r.repo_label,
+        source: "live_run",
+        tokensPacked: r.telemetry.tokens_packed,
+      });
     }
   }
   for (const s of snaps) {
@@ -78,6 +85,7 @@ export async function listAvailableRepos(): Promise<RepoOption[]> {
         label: `${s.repo_label} (snapshot)`,
         source: "snapshot",
         filename: s.filename,
+        tokensPacked: s.tokens_packed,
       });
     }
   }

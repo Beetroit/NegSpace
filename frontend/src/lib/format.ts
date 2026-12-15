@@ -1,4 +1,4 @@
-import type { Gate2Verdict, Gate3Status, LensId } from "./types";
+import type { FindingRecord, Gate2Verdict, Gate3Status, LensId } from "./types";
 
 export const LENS_META: Record<
   LensId,
@@ -94,10 +94,34 @@ export function formatTokensCompact(tokens: number): string {
   if (tokens >= 1_000_000) {
     return `${(tokens / 1_000_000).toFixed(2)}M`;
   }
+  if (tokens >= 100_000) {
+    return `${Math.round(tokens / 1_000)}K`;
+  }
   if (tokens >= 1_000) {
     return `${(tokens / 1_000).toFixed(1)}K`;
   }
   return `${tokens}`;
+}
+
+function findingTier(f: FindingRecord): number {
+  const isRedacted = Boolean(f.redacted || f.responsible_disclosure_required);
+  if (isRedacted) return 3;
+  if (f.gate3?.status === "VERIFIED_RED_GREEN") return 0;
+  if (f.gate2?.verdict === "CONFIRMED") return 1;
+  return 2;
+}
+
+export function sortFindings(findings: FindingRecord[]): FindingRecord[] {
+  return [...findings].sort((a, b) => {
+    const tierDiff = findingTier(a) - findingTier(b);
+    if (tierDiff !== 0) return tierDiff;
+    const sevA = a.gate2?.scores?.severity_score ?? a.severity_hint;
+    const sevB = b.gate2?.scores?.severity_score ?? b.severity_hint;
+    if (sevB !== sevA) return sevB - sevA;
+    const realA = a.gate2?.scores?.is_real_defect ?? 0;
+    const realB = b.gate2?.scores?.is_real_defect ?? 0;
+    return realB - realA;
+  });
 }
 
 export function formatDuration(seconds: number): string {

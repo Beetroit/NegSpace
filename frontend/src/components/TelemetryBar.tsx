@@ -76,16 +76,23 @@ export function TelemetryBar({
           name="repoSelect"
           value={selectedRepoId}
           onChange={(e) => onSelectRepo(e.target.value)}
-          className="font-mono-code max-w-[210px] truncate rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none sm:max-w-[300px]"
+          className="font-mono-code max-w-[220px] truncate rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none sm:max-w-[340px]"
         >
           {repos.length === 0 ? (
             <option value="">No runs available</option>
           ) : (
-            repos.map((r) => (
-              <option key={r.id} value={r.id}>
-                {formatRepoSlug(r.label)}
-              </option>
-            ))
+            repos.map((r) => {
+              const slug = formatRepoSlug(r.label);
+              const label =
+                r.tokensPacked && r.tokensPacked > 0
+                  ? `${slug} · ${formatTokensCompact(r.tokensPacked)}`
+                  : slug;
+              return (
+                <option key={r.id} value={r.id}>
+                  {label}
+                </option>
+              );
+            })
           )}
         </select>
       </div>

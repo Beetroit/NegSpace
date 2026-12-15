@@ -62,7 +62,13 @@ export default function BenchPage() {
               NegSpaceBench
             </h1>
             <p className="text-xs text-[var(--ink-secondary)]">
-              Retrieval baselines vs. whole-system context across planted defects
+              {report
+                ? `Controlled ${formatTokensCompact(report.corpus_tokens)}-token ablation${
+                    report.corpus_tokens > 1_000_000
+                      ? ` (${(report.corpus_tokens / 1_000_000).toFixed(2)}× beyond 1M models)`
+                      : ""
+                  } · Same SubQ Savant 1.4 backbone · ${report.planted_defects_count} zero-keyword defects.`
+                : "Retrieval baselines vs. whole-system context across planted defects"}
             </p>
           </div>
         </div>

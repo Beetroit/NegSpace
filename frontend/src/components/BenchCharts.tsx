@@ -94,6 +94,14 @@ function isNegSpaceSystem(s: BenchSystemMetrics): boolean {
   return s.system_name.toLowerCase().includes("negspace");
 }
 
+function systemMethodSubtitle(name: string): string | null {
+  const lower = name.toLowerCase();
+  if (lower.includes("negspace")) return "Savant 1.4 whole-repo + Snap 1.3 gate";
+  if (lower.includes("rag")) return "BM25 + ONNX dense RRF · 64K cap";
+  if (lower.includes("grep")) return "15-turn regex/read agent · 128K cap";
+  return null;
+}
+
 function InlineBar({ value, color }: { value: number; color: string }) {
   const clamped = Math.max(0, Math.min(100, value));
   return (
@@ -144,6 +152,16 @@ export function BenchCharts({ report }: { report: BenchReport }) {
 
   const negSpace = useMemo(
     () => report.systems.find(isNegSpaceSystem) ?? report.systems[report.systems.length - 1],
+    [report.systems],
+  );
+
+  const ragSystem = useMemo(
+    () => report.systems.find((s) => s.system_name.toLowerCase().includes("rag")) ?? null,
+    [report.systems],
+  );
+
+  const grepSystem = useMemo(
+    () => report.systems.find((s) => s.system_name.toLowerCase().includes("grep")) ?? null,
     [report.systems],
   );
 
@@ -200,6 +218,38 @@ export function BenchCharts({ report }: { report: BenchReport }) {
   const recallDelta =
     negSpace && bestBaseline ? negSpace.recall_pct - bestBaseline.recall_pct : null;
   const f1Delta = negSpace && bestBaseline ? negSpace.f1_score - bestBaseline.f1_score : null;
+  const ragF1Delta = negSpace && ragSystem ? negSpace.f1_score - ragSystem.f1_score : null;
+  const grepF1Delta = negSpace && grepSystem ? negSpace.f1_score - grepSystem.f1_score : null;
+  const negCachePct = negSpace?.cache_hit_pct ?? 0;
+
+  const efficiencyCaption = useMemo(() => {
+    if (effMetric === "cache") {
+      const savantCalls = report.savant_calls ?? [];
+      const warmRatios = savantCalls
+        .slice(1)
+        .map((c) => c.cache_hit_ratio)
+        .filter((r): r is number => r !== null);
+      if (warmRatios.length > 0) {
+        const minPct = (Math.min(...warmRatios) * 100).toFixed(2);
+        const maxPct = (Math.max(...warmRatios) * 100).toFixed(1);
+        return `Lenses 2–${savantCalls.length} hit ${minPct}%–${maxPct}% prefix cache via x-session-id pinning ($0.01/M cached).`;
+      }
+      return negCachePct >= 75
+        ? "Lenses 2–5 hit ~100% prefix cache via x-session-id pinning; RAG caches 0% across chunks."
+        : "Prompt prefix cache hit rate across sequential sweeps.";
+    }
+    if (effMetric === "cost") {
+      return `Full ${
+        report.corpus_tokens >= 1_000_000
+          ? `${(report.corpus_tokens / 1_000_000).toFixed(2)}M`
+          : `${Math.round(report.corpus_tokens / 1_000)}K`
+      } × 5 lenses for ${formatCost(negSpace?.total_cost_usd ?? null)} total (RAG/Grep inspect ≤128K slices).`;
+    }
+    const grepMissed = report.missed_cases.filter((m) =>
+      m.system_name.toLowerCase().includes("grep"),
+    ).length;
+    return `5 whole-repo sweeps in ${formatDuration(negSpace?.latency_s ?? 0)}; Grep exits in ${formatDuration(grepSystem?.latency_s ?? 0)} after missing ${grepMissed}/${report.planted_defects_count} defects.`;
+  }, [effMetric, grepSystem, negCachePct, negSpace, report]);
 
   return (
     <div className="space-y-5">
@@ -226,7 +276,11 @@ export function BenchCharts({ report }: { report: BenchReport }) {
               <span className="tabular-nums text-2xl font-semibold tracking-tight text-[var(--ink-primary)] sm:text-[28px]">
                 {negSpace.f1_score.toFixed(1)}
               </span>
-              {f1Delta !== null ? (
+              {ragF1Delta !== null && grepF1Delta !== null ? (
+                <span className="tabular-nums text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  +{ragF1Delta.toFixed(1)} vs RAG · +{grepF1Delta.toFixed(1)} vs Grep
+                </span>
+              ) : f1Delta !== null ? (
                 <span className="tabular-nums text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   +{f1Delta.toFixed(1)}
                 </span>
@@ -240,7 +294,9 @@ export function BenchCharts({ report }: { report: BenchReport }) {
               <span className="tabular-nums text-2xl font-semibold tracking-tight text-[var(--ink-primary)] sm:text-[28px]">
                 {(negSpace.cache_hit_pct ?? 0).toFixed(0)}%
               </span>
-              <span className="text-xs text-[var(--ink-tertiary)]">across lenses</span>
+              <span className="text-xs text-[var(--ink-tertiary)]">
+                {negCachePct >= 75 ? "~100% on Lenses 2–5" : "across lenses"}
+              </span>
             </div>
           </div>
 
@@ -325,7 +381,7 @@ export function BenchCharts({ report }: { report: BenchReport }) {
                   <LabelList
                     dataKey="recall"
                     position="top"
-                    formatter={(v: number) => `${Math.round(v)}%`}
+                    formatter={(v: number) => `${v.toFixed(1)}%`}
                     style={{
                       fill: palette.axis,
                       fontSize: 11,
@@ -344,7 +400,7 @@ export function BenchCharts({ report }: { report: BenchReport }) {
                   <LabelList
                     dataKey="precision"
                     position="top"
-                    formatter={(v: number) => `${Math.round(v)}%`}
+                    formatter={(v: number) => `${v.toFixed(1)}%`}
                     style={{
                       fill: palette.axis,
                       fontSize: 11,
@@ -363,7 +419,7 @@ export function BenchCharts({ report }: { report: BenchReport }) {
                   <LabelList
                     dataKey="f1"
                     position="top"
-                    formatter={(v: number) => `${Math.round(v)}`}
+                    formatter={(v: number) => v.toFixed(1)}
                     style={{
                       fill: palette.tickLabel,
                       fontSize: 11,
@@ -464,7 +520,7 @@ export function BenchCharts({ report }: { report: BenchReport }) {
                     dataKey={effMetric}
                     position="top"
                     formatter={(v: number) => {
-                      if (effMetric === "cache") return `${v}%`;
+                      if (effMetric === "cache") return `${v.toFixed(1)}%`;
                       if (effMetric === "cost") return `$${v.toFixed(3)}`;
                       return formatDuration(v);
                     }}
@@ -478,6 +534,9 @@ export function BenchCharts({ report }: { report: BenchReport }) {
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <p className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5 text-[11px] text-[var(--ink-tertiary)]">
+            {efficiencyCaption}
+          </p>
         </div>
       </div>
 
@@ -602,10 +661,15 @@ export function BenchCharts({ report }: { report: BenchReport }) {
                       }
                     >
                       <td className="px-4 py-3 font-medium text-[var(--ink-primary)]">
-                        <span className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex items-center gap-1.5">
                           {flagship ? <Award className="h-3.5 w-3.5 text-[var(--accent)]" /> : null}
-                          {shortSystemName(s.system_name)}
-                        </span>
+                          <span>{shortSystemName(s.system_name)}</span>
+                        </div>
+                        {systemMethodSubtitle(s.system_name) ? (
+                          <div className="mt-0.5 text-[11px] font-normal text-[var(--ink-tertiary)]">
+                            {systemMethodSubtitle(s.system_name)}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="px-3 py-3">
                         <InlineBar value={s.recall_pct} color={palette.recall} />
@@ -617,7 +681,7 @@ export function BenchCharts({ report }: { report: BenchReport }) {
                         {s.f1_score.toFixed(1)}
                       </td>
                       <td className="tabular-nums px-3 py-3 text-[var(--ink-secondary)]">
-                        {s.cache_hit_pct !== null ? `${s.cache_hit_pct.toFixed(0)}%` : "—"}
+                        {s.cache_hit_pct !== null ? `${s.cache_hit_pct.toFixed(1)}%` : "—"}
                       </td>
                       <td className="tabular-nums px-3 py-3 text-[var(--ink-secondary)]">
                         {formatCost(s.total_cost_usd)}

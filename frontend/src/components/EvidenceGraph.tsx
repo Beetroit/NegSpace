@@ -10,6 +10,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useNodesInitialized,
+  useNodesState,
   useReactFlow,
   type Edge,
   type Node,
@@ -142,6 +143,7 @@ function FlowCanvas({
   graphNodes,
   selectedFindingId,
   focusSelected,
+  focusNonce,
   onSelectFinding,
 }: {
   nodes: CustomEvidenceNode[];
@@ -149,11 +151,23 @@ function FlowCanvas({
   graphNodes: EvidenceGraphNode[];
   selectedFindingId: string | null;
   focusSelected: boolean;
+  focusNonce: number;
   onSelectFinding: (findingId: string) => void;
 }) {
   const { fitView } = useReactFlow();
   const nodesInitialized = useNodesInitialized();
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const [rfNodes, setRfNodes, onNodesChange] = useNodesState<CustomEvidenceNode>(nodes);
+
+  useEffect(() => {
+    setRfNodes((prev) => {
+      const measuredById = new Map(prev.map((n) => [n.id, n.measured]));
+      return nodes.map((n) => {
+        const measured = measuredById.get(n.id);
+        return measured ? { ...n, measured } : n;
+      });
+    });
+  }, [nodes, setRfNodes]);
 
   const selectedChainNodes = useMemo(() => {
     if (!focusSelected || !selectedFindingId) return undefined;
@@ -170,17 +184,24 @@ function FlowCanvas({
         nodes: selectedChainNodes,
         padding: selectedChainNodes ? 0.25 : 0.16,
         maxZoom: 1.05,
-        duration: 220,
+        duration: 300,
       });
     });
     return () => cancelAnimationFrame(raf);
-  }, [fitView, nodesInitialized, selectedChainNodes, nodes.length]);
+  }, [fitView, nodesInitialized, selectedChainNodes, rfNodes.length, focusNonce]);
 
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el || typeof ResizeObserver === "undefined" || !nodesInitialized) return;
+    let prevW = el.clientWidth;
+    let prevH = el.clientHeight;
     let raf = 0;
     const ro = new ResizeObserver(() => {
+      const nextW = el.clientWidth;
+      const nextH = el.clientHeight;
+      if (nextW === prevW && nextH === prevH) return;
+      prevW = nextW;
+      prevH = nextH;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         void fitView({
@@ -201,8 +222,9 @@ function FlowCanvas({
   return (
     <div ref={wrapperRef} className="h-full w-full">
       <ReactFlow
-        nodes={nodes}
+        nodes={rfNodes}
         edges={edges}
+        onNodesChange={onNodesChange}
         nodeTypes={NODE_TYPES}
         minZoom={0.18}
         maxZoom={1.5}
@@ -224,6 +246,7 @@ interface EvidenceGraphProps {
   graph: EvidenceGraphModel;
   findings: FindingRecord[];
   selectedFindingId: string | null;
+  focusNonce?: number;
   onSelectFinding: (findingId: string) => void;
   lensFilter: LensId | "ALL";
   onLensFilterChange: (val: LensId | "ALL") => void;
@@ -237,6 +260,7 @@ export function EvidenceGraph({
   graph,
   findings,
   selectedFindingId,
+  focusNonce = 0,
   onSelectFinding,
   lensFilter,
   onLensFilterChange,
@@ -247,6 +271,19 @@ export function EvidenceGraph({
 }: EvidenceGraphProps) {
   const { theme } = useTheme();
   const [focusMode, setFocusMode] = useState<"auto" | "all">("auto");
+  const lastFocusNonceRef = useRef(focusNonce);
+  const lastSelectedRef = useRef(selectedFindingId);
+
+  useEffect(() => {
+    if (
+      focusNonce !== lastFocusNonceRef.current ||
+      selectedFindingId !== lastSelectedRef.current
+    ) {
+      lastFocusNonceRef.current = focusNonce;
+      lastSelectedRef.current = selectedFindingId;
+      setFocusMode("auto");
+    }
+  }, [focusNonce, selectedFindingId]);
   const hasActiveFilters =
     lensFilter !== "ALL" || proofFilter !== "ALL" || minSeverity > 1;
 
@@ -270,7 +307,13 @@ export function EvidenceGraph({
       (e) => nodeById.has(e.source) && nodeById.has(e.target),
     );
 
-    const findingOrder = Array.from(new Set(filteredNodes.map((n) => n.finding_id)));
+    const nodesFindingIds = new Set(filteredNodes.map((n) => n.finding_id));
+    const orderedFromFindings = findings
+      .map((f) => f.id)
+      .filter((fid) => nodesFindingIds.has(fid));
+    const orderedSet = new Set(orderedFromFindings);
+    const remainingIds = Array.from(nodesFindingIds).filter((fid) => !orderedSet.has(fid));
+    const findingOrder = [...orderedFromFindings, ...remainingIds];
 
     // Compute dynamic Y offset per finding cluster so multi-citation findings never collide
     const convTotals = new Map<string, number>();
@@ -361,10 +404,9 @@ export function EvidenceGraph({
     });
 
     return { nodes: flowNodes, edges: flowEdges, findingCount: findingOrder.length };
-  }, [graph, allowedFindingIds, selectedFindingId, theme]);
+  }, [graph, findings, allowedFindingIds, selectedFindingId, theme]);
 
-  const shouldFocusSelected =
-    focusMode === "auto" && findingCount > 2 && Boolean(selectedFindingId);
+  const shouldFocusSelected = focusMode === "auto" && Boolean(selectedFindingId);
 
   return (
     <div className="relative h-full min-h-[460px] w-full overflow-hidden bg-[var(--bg-canvas)]">
@@ -439,7 +481,7 @@ export function EvidenceGraph({
           ) : null}
         </div>
 
-        {findingCount > 2 ? (
+        {findingCount > 1 ? (
           <button
             type="button"
             onClick={() => setFocusMode((prev) => (prev === "auto" ? "all" : "auto"))}
@@ -478,6 +520,7 @@ export function EvidenceGraph({
             graphNodes={graph.nodes}
             selectedFindingId={selectedFindingId}
             focusSelected={shouldFocusSelected}
+            focusNonce={focusNonce}
             onSelectFinding={onSelectFinding}
           />
         </ReactFlowProvider>
